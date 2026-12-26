@@ -23,18 +23,30 @@ const COMPLETO = /ch[a-z]* espiral|repulsao celeste|tufao esmeralda|bola de fogo
 
 export class Voz {
   constructor(aoComando, aoEstado, aoOuvir = () => {}) { this.aoComando = aoComando; this.aoEstado = aoEstado; this.aoOuvir = aoOuvir; this.feitos = new Map(); this.ligada = false; this.nivel = 0; this.dito = null; }
-  async iniciar() {
+  /** No celular, o redutor de ruído do aparelho trata a voz distante como ruído; por isso fica desligado. */
+  async iniciar(celular = false) {
+    this.celular = celular;
     this.aoEstado('carregando');
     let mic;
-    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: !this.celular, autoGainControl: true } }); }
     catch (e) { console.error(e); return this.aoEstado(e.name === 'NotFoundError' ? 'semMicrofone' : 'negada'); }
     try { await this.carregarLocal(); }
     catch (e) { console.warn('Reconhecedor local falhou; usando o do navegador.', e); mic.getTracks().forEach(t => t.stop()); return this._navegador(); }
     const c = this.ctx = new AudioContext(); await c.resume();
-    this.no = c.createScriptProcessor(4096, 1, 1);
-    this.no.onaudioprocess = e => this.receberAudio(e.inputBuffer);
     const mudo = c.createGain(); mudo.gain.value = 0;
+    try {
+      await c.audioWorklet.addModule(new URL('./captura.js', import.meta.url));
+      this.no = new AudioWorkletNode(c, 'captura', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+      this.no.port.onmessage = e => this.receberAmostras(e.data, c.sampleRate);
+    } catch (e) {
+      console.warn('AudioWorklet indisponível; usando a captura simples.', e);
+      this.no = c.createScriptProcessor(4096, 1, 1);
+      this.no.onaudioprocess = e => this.receberAmostras(e.inputBuffer.getChannelData(0).slice(), c.sampleRate);
+    }
     c.createMediaStreamSource(mic).connect(this.no); this.no.connect(mudo).connect(c.destination);
+    // Ligações, notificações e troca de aplicativo podem suspender o áudio no celular.
+    const retomar = () => { if (!document.hidden && c.state !== 'running') c.resume().catch(() => {}); };
+    document.addEventListener('visibilitychange', retomar); addEventListener('pointerdown', retomar);
     this.aoEstado('ouvindo');
   }
   async carregarLocal() {
@@ -43,15 +55,25 @@ export class Voz {
     this.modelo = await Promise.race([window.Vosk.createModel(MODELO), new Promise((_, erro) => { limite = setTimeout(() => erro(new Error('tempo esgotado')), 120000); })]);
     clearTimeout(limite);
   }
-  receberAudio(buf) {
+  receberAudio(buf) { this.receberAmostras(buf.getChannelData(0).slice(), buf.sampleRate); }
+  receberAmostras(d, taxa) {
     if (!this.rec) {
-      this.rec = new this.modelo.KaldiRecognizer(buf.sampleRate, JSON.stringify(GRAMATICA));
+      this.rec = new this.modelo.KaldiRecognizer(taxa, JSON.stringify(GRAMATICA));
       this.rec.on('partialresult', m => this._texto(m.result.partial, false));
       this.rec.on('result', m => this._texto(m.result.text, true));
     }
-    const d = buf.getChannelData(0); let s = 0; for (let i = 0; i < d.length; i += 8) s += d[i] * d[i];
-    this.nivel = Math.max(this.nivel * .7, Math.min(1, Math.sqrt(s / (d.length / 8)) * 7));
-    this.rec.acceptWaveform(buf);
+    this._reforcar(d, taxa);
+    this.rec.acceptWaveformFloat(d, taxa);
+  }
+  /** Corta o ronco grave e aproxima o volume de quem fala longe do aparelho ao de quem fala perto. */
+  _reforcar(d, taxa) {
+    const a = Math.exp(-2 * Math.PI * 100 / taxa); let x0 = this._x || 0, y0 = this._y || 0, s = 0;
+    for (let i = 0; i < d.length; i++) { const x = d[i]; y0 = a * (y0 + x - x0); x0 = x; d[i] = y0; s += y0 * y0; }
+    this._x = x0; this._y = y0;
+    const rms = Math.sqrt(s / d.length); this.pico = Math.max(rms, (this.pico || .02) * Math.exp(-d.length / taxa / 2.5));
+    const alvo = Math.min(10, Math.max(1, .12 / Math.max(.004, this.pico))), g0 = this.ganho || 1, g1 = this.ganho = alvo < g0 ? alvo : g0 + (alvo - g0) * .35;
+    for (let i = 0; i < d.length; i++) { const v = d[i] * (g0 + (g1 - g0) * i / d.length); d[i] = Math.abs(v) > .7 ? Math.sign(v) * (.7 + .3 * Math.tanh((Math.abs(v) - .7) / .3)) : v; }
+    this.nivel = Math.max(this.nivel * .7, Math.min(1, rms * g1 * 7));
   }
   /** Parcial: só o nome completo dispara. Final: uma parte do nome vale se foi dita sozinha. */
   _texto(texto, final) {

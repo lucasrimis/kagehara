@@ -100,7 +100,7 @@ const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? j
 
 $('#comCamera').onclick = async () => {
   som.iniciar(); const b = $('#comCamera'), st = $('#estado'); b.disabled = true; st.className = '';
-  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); voz.iniciar(); st.textContent = ''; mostrar('modos'); }
+  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; mostrar('modos'); }
   catch (e) {
     console.error(e); rastreador?.stream?.getTracks().forEach(t => t.stop()); rastreador = null; st.className = 'erro';
     st.textContent = { NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.';

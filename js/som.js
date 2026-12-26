@@ -1,17 +1,18 @@
 // Efeitos e música sintetizados na hora (nenhum arquivo de áudio).
 export class Som {
-  constructor() { this.mudo = false; }
+  constructor() { this.mudo = false; this.volume = .5; }
   iniciar() {
     if (this.c) return this.c.resume();
     const c = this.c = new AudioContext();
-    this.mestre = c.createGain(); this.mestre.gain.value = .5;
+    this.mestre = c.createGain(); this.mestre.gain.value = this.volume;
     const lim = c.createDynamicsCompressor(); this.mestre.connect(lim).connect(c.destination);
     this.ruidoBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.passo = 0; this.prox = c.currentTime + .1; this.tensao = 0;
     setInterval(() => this._musica(), 60);
   }
-  alternar() { this.mudo = !this.mudo; if (this.c) this.mestre.gain.value = this.mudo ? 0 : .5; return this.mudo; }
+  alternar() { this.mudo = !this.mudo; if (this.c) this.mestre.gain.value = this.mudo ? 0 : this.volume; return this.mudo; }
+  ajustarVolume(v) { this.volume = v; if (this.c && !this.mudo) this.mestre.gain.setTargetAtTime(v, this.c.currentTime, .1); }
   tom(f0, f1, dur, vol = .3, tipo = 'sine', t = 0) {
     if (!this.c) return; const c = this.c, a = Math.max(c.currentTime, t), o = c.createOscillator(), g = c.createGain();
     o.type = tipo; o.frequency.setValueAtTime(f0, a); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), a + dur);
