@@ -1,0 +1,125 @@
+import { Jogo, ARMAS, TECNICAS, TREINO } from './jogo.js';
+import { MotorGestos, SELOS, NOMES_SELO } from './gestos.js';
+import { iconeArma, iconeSelo, poseEm, prepararCla, urlPincelada } from './arte.js';
+import { Rastreador } from './rastreio.js';
+import { Voz } from './voz.js';
+import { Som } from './som.js';
+const $ = s => document.querySelector(s), som = new Som(), motor = new MotorGestos();
+const telas = ['inicio', 'modos', 'pausa', 'fim'];
+const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('#hud').hidden = !!id && id !== 'pausa'; if (id) $('#' + id).querySelector('button')?.focus(); };
+// Celular e tablet: toque no lugar de mouse e teclado.
+const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
+const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', muralha: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
+const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', muralha: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
+const DICA_VOZ = toque ? 'Toque no nome do poder' : 'Use as teclas 1, 4, 5, 6, 7, 8 e 9';
+const jogo = new Jogo($('#tela'), som, {
+  fim(venceu, j) {
+    $('#fim h2').textContent = venceu ? 'O vale está salvo' : 'Você caiu';
+    $('#fim p').textContent = venceu ? 'O Mestre Mariposa foi derrotado.' : `O Clã Mariposa venceu na onda ${j.onda}.`;
+    $('#fim dl').innerHTML = `<div><dt>Pontos</dt><dd>${j.pontos.toLocaleString('pt-BR')}</dd></div><div><dt>Maior combo</dt><dd>${j.maxCombo}</dd></div>`;
+    setTimeout(() => mostrar('fim'), 900);
+  },
+});
+let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeight * .55, baixo: false }, teclas = new Set(), estadoVoz = '', ouviT = 0;
+
+/* HUD */
+for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
+$('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${a.nome}</b><small data-cam="${i + 1} ${i ? 'dedos' : 'dedo'}" data-tec="tecla ${'QWE'[i]}"></small></li>`).join('');
+$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${T.nome}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${T.fala || T.nome.toLowerCase()}</q> ${T.mais || ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${NOMES_SELO[s]}" title="${NOMES_SELO[s]}">`).join('')}</span><span class="como tec">tecla ${i + 1}</span></li>`).join('');
+const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
+const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
+function hud() {
+  el.vida.style.clipPath = `inset(0 ${100 - jogo.vida}% 0 0)`; el.ki.style.clipPath = `inset(0 ${100 - jogo.ki}% 0 0)`;
+  por(el.onda, jogo.modo === 'treino' ? 'Treino' : `Onda ${jogo.onda} de 5`); por(el.pontos, jogo.pontos.toLocaleString('pt-BR')); por(el.combo, jogo.combo > 1 ? `${jogo.combo} acertos` : '');
+  el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `Papel bomba ×${jogo.bombas}`);
+  for (const li of el.tecs) {
+    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < TECNICAS[id].custo);
+    if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } li.querySelectorAll('img').forEach((im, i) => im.classList.toggle('feito', i < n)); }
+  }
+  const ch = jogo.inimigos.find(e => e.tipo === 'mestre'); el.chefe.hidden = !ch; if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
+  el.treino.hidden = jogo.modo !== 'treino';
+  if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${toque && !camera ? NOMES_TOQUE[p[0]] : p[1]}` : 'Treino completo'); por($('#treino p'), p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.'); $('#pular').hidden = !p; }
+  let a = ''; if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = 'Mostre suas mãos para a câmera'; else if (!rastreador.corpo) a = 'Afaste-se um pouco: preciso ver seu rosto e ombros'; else if (motor.modo === 'selos') a = motor.sequencia.length ? 'Selos: ' + motor.sequencia.map(s => NOMES_SELO[s]).join(' › ') : 'Duas mãos: modo selos'; }
+  por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
+}
+
+/* Entrada */
+function gesto(ev) {
+  if (!jogo.ativo()) return;
+  if (ev.tipo === 'arma') jogo.selecionarArma(ev.i);
+  else if (ev.tipo === 'lancar') jogo.arremessar(naTela(ev.x, ev.y));
+  else if (ev.tipo === 'palmas') { if (jogo.repelir()) motor.sequencia = []; }
+  else if (ev.tipo === 'empurrar') { if (jogo.carga) jogo.soltar(); }
+  else if (ev.tipo === 'selo') som.tocar('selo');
+  else if (ev.tipo === 'tecnica') jogo.tecnica(ev.id);
+}
+const naTela = (x, y) => ({ x: ((x - .5) / .72 + .5) * jogo.W, y: ((y - .5) / .74 + .5) * jogo.H });
+function lerCamera(agora) {
+  if (!rastreador.processar(agora)) return;
+  const asp = rastreador.video.videoWidth / rastreador.video.videoHeight, u = jogo.H * .115;
+  jogo.entrada.maos = rastreador.maos.map(m => { const p = naTela(m.x, m.y), k = u / Math.max(.03, m.tam); return { ...p, sinal: m.sinal, pts: m.pts.map(q => ({ x: p.x + (q.x - m.x) * asp * k, y: p.y + (q.y - m.y) * k, z: q.z })) }; });
+  const c = rastreador.corpo; jogo.entrada.lado = c ? Math.sign(c.lado) * Math.max(0, Math.abs(c.lado) - .08) * 1.9 : 0; jogo.entrada.baixo = c ? Math.max(0, c.baixo - .15) * 1.6 : 0;
+  for (const ev of motor.atualizar(rastreador.maos, agora)) gesto(ev);
+}
+function lerMouse() {
+  const k = jogo.W / innerWidth, x = mouse.x * k, y = mouse.y * k, s = mouse.baixo || (!jogo.carga && jogo.recarga <= 0) ? 'punho' : 'palma';
+  jogo.entrada.maos = [{ x, y, sinal: s, pts: poseEm(s, x, y, jogo.H * .115) }];
+  jogo.entrada.lado = (teclas.has('d') || teclas.has('arrowright') ? 1 : 0) - (teclas.has('a') || teclas.has('arrowleft') ? 1 : 0); jogo.entrada.baixo = teclas.has('s') || teclas.has('arrowdown') ? 1 : 0;
+}
+addEventListener('pointermove', e => { if (e.target.closest?.('button, li')) return; mouse.x = e.clientX; mouse.y = e.clientY; });
+$('#tela').addEventListener('pointerdown', e => { if (!camera) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.baixo = true; lerMouse(); jogo._maos(.016); jogo.acionar(); } }); addEventListener('pointerup', () => mouse.baixo = false);
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); if (e.repeat) return; teclas.add(k);
+  if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)');
+  if (k === 'h') jogo.mostrarMaos = !jogo.mostrarMaos;
+  if (k === 'c' && rastreador) rastreador.calibrar(); if (!jogo.ativo()) return;
+  if ('qwe'.includes(k)) jogo.selecionarArma('qwe'.indexOf(k)); if (k >= '1' && k <= '9') jogo.tecnica(Object.keys(TECNICAS)[k - 1]);
+});
+addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.ativo()) pausar(); });
+
+for (const b of document.querySelectorAll('#esquiva button')) { b.onpointerdown = () => teclas.add(b.dataset.dir); b.onpointerup = b.onpointercancel = b.onpointerleave = () => teclas.delete(b.dataset.dir); }
+el.tecs.forEach(li => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.tecnica(li.dataset.id); }));
+el.armas.forEach((li, i) => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.selecionarArma(i); }));
+$('#menuToque').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ac === 'pausa') pausar(); else if (b.dataset.ac === 'som') b.classList.toggle('mudo', som.alternar()); else rastreador?.calibrar(); };
+addEventListener('contextmenu', e => { if (toque) e.preventDefault(); });
+/** No celular: tela cheia, deitada e sem apagar. O que o aparelho não permitir é ignorado. */
+async function telaCheia() {
+  if (!toque) return;
+  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* iPhone não permite */ }
+}
+let acesa = null;
+async function manterAcesa() { try { if (!acesa || acesa.released) acesa = await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ } }
+
+let antes = null;
+function pausar() { if (jogo.ativo()) { antes = jogo.modo; jogo.modo = 'pausa'; som.tensao = 0; mostrar('pausa'); } else if (jogo.modo === 'pausa') { jogo.modo = antes; som.tensao = 1; mostrar(null); } }
+const comecar = modo => { telaCheia(); manterAcesa(); motor.zerar(); mostrar(null); jogo.comecar(modo); };
+const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? jogo.selecionarArma(+id[4]) : jogo.tecnica(id); },
+  s => { estadoVoz = s; por($('#voz'), { carregando: 'Voz: carregando (32 MB na primeira vez)…', ouvindo: 'Voz: pode falar', navegador: 'Voz: ouvindo pelo navegador', negada: 'Voz: microfone bloqueado. ' + DICA_VOZ, semMicrofone: 'Voz: nenhum microfone encontrado. ' + DICA_VOZ, indisponivel: 'Voz indisponível. ' + DICA_VOZ }[s]); $('#voz').classList.toggle('ruim', !['ouvindo', 'navegador', 'carregando'].includes(s)); },
+  t => { por($('#ouvi'), `Ouvi: “${t}”`); clearTimeout(ouviT); ouviT = setTimeout(() => por($('#ouvi'), ''), 4000); });
+
+$('#comCamera').onclick = async () => {
+  som.iniciar(); const b = $('#comCamera'), st = $('#estado'); b.disabled = true; st.className = '';
+  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); voz.iniciar(); st.textContent = ''; mostrar('modos'); }
+  catch (e) {
+    console.error(e); rastreador?.stream?.getTracks().forEach(t => t.stop()); rastreador = null; st.className = 'erro';
+    st.textContent = { NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.';
+  }
+  b.disabled = false;
+};
+$('#comMouse').onclick = () => { som.iniciar(); mostrar('modos'); };
+$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#deNovo').onclick = $('#lutar').onclick = () => comecar('combate');
+$('#pular').onclick = () => { jogo.passo++; jogo.feitos.clear(); }; $('#continuar').onclick = () => { telaCheia(); manterAcesa(); pausar(); };
+for (const b of document.querySelectorAll('.sair')) b.onclick = () => { jogo.zerar(); som.tensao = 0; mostrar('modos'); };
+
+document.fonts.load('40px "Yuji Boku"', 'Aãç炎岩雷陽月鶴蛾戦嵐波渦').catch(() => {}); document.fonts.load('40px "Yuji Syuku"', 'Aãç').catch(() => {});
+let ult = performance.now();
+function quadro(agora) {
+  const dt = (agora - ult) / 1000; ult = agora;
+  try { if (camera) lerCamera(agora); else lerMouse(); } catch (e) { console.error(e); }
+  if (jogo.modo !== 'pausa') jogo.atualizar(dt); jogo.desenhar(); if (!$('#hud').hidden) hud();
+  requestAnimationFrame(quadro);
+}
+if (toque) $('#comMouse').textContent = 'Jogar com toques na tela';
+mostrar('inicio'); requestAnimationFrame(quadro); prepararCla();
+window.kagehara = { get rastreador() { return rastreador; }, jogo, motor, voz, gesto };

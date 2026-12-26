@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f0e5cb">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg" type="image/svg+xml">
+<title>Kagehara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<canvas id="tela" aria-label="Cena do jogo"></canvas>
+<video id="video" playsinline muted hidden></video>
+
+<div id="hud" hidden>
+  <div class="barras"><div class="barra" id="vida"><span>Vida</span><u><i></i></u></div><div class="barra" id="ki"><span>Chakra</span><u><i></i></u></div></div>
+  <div class="topo"><div id="onda"></div><div id="chefe" hidden><span>Mestre Mariposa</span><u><i></i></u></div></div>
+  <div class="placar"><div id="pontos">0</div><div id="combo"></div></div>
+  <ul id="tecnicas"></ul>
+  <ul id="armas"></ul>
+  <div id="aviso" role="status"></div>
+  <aside id="treino" hidden><strong></strong><p></p><button id="pular">Pular passo</button><button id="lutar">Ir para o combate</button></aside>
+  <div id="menuToque" class="so-toque"><button data-ac="pausa" aria-label="Pausar">II</button><button data-ac="som" aria-label="Ligar ou desligar o som">♪</button><button data-ac="centro" class="so-cam">Centro</button></div>
+  <div id="esquiva" class="so-toque tec" aria-label="Desviar"><button data-dir="a" aria-label="Desviar para a esquerda">◀</button><button data-dir="s" aria-label="Abaixar">▼</button><button data-dir="d" aria-label="Desviar para a direita">▶</button></div>
+  <div id="canto"><canvas id="previa" width="232" height="174"></canvas><div id="voz" class="so-cam">Voz: aguardando microfone</div><u id="mic" class="so-cam"><i></i></u><div id="ouvi" class="so-cam"></div><div id="mudo" class="so-tecla">Som ligado (M)</div><div class="so-cam so-tecla">C: recalibrar centro</div><div class="so-tecla">H: mostrar ou esconder a mão</div><div class="so-tecla">P: pausar</div></div>
+</div>
+
+<section id="inicio" class="painel">
+  <div class="selo" aria-hidden="true">影原</div>
+  <h1>Kagehara</h1>
+  <p class="lema">O Clã Mariposa desceu ao vale. Suas mãos são a última defesa.</p>
+  <button id="comCamera" class="forte">Jogar com câmera</button>
+  <button id="comMouse">Jogar com mouse e teclado</button>
+  <p id="estado" role="status"></p>
+  <p class="nota"><span class="so-tecla">Use Chrome ou Edge.</span> O vídeo e a voz são analisados no seu aparelho. Se o reconhecedor de voz local não carregar, o jogo usa o do navegador, que pode enviar o áudio ao Google ou à Microsoft.</p>
+</section>
+<section id="modos" class="painel" hidden>
+  <h2>Escolha o caminho</h2>
+  <button id="irTreino" class="forte">Treinar os movimentos</button>
+  <button id="irCombate">Ir para o combate</button>
+  <p class="nota so-cam">Fique a cerca de um metro da câmera, com rosto e ombros visíveis. <b>Uma mão</b> usa armas; <b>duas mãos</b> fazem selos.</p>
+</section>
+<div id="girar" role="status"><b>Vire o celular de lado</b><span>O Kagehara é jogado na horizontal.</span></div>
+<section id="pausa" class="painel" hidden><h2>Pausa</h2><button id="continuar" class="forte">Continuar</button><button class="sair">Sair para o menu</button></section>
+<section id="fim" class="painel" hidden><h2></h2><p></p><dl></dl><button id="deNovo" class="forte">Lutar de novo</button><button class="sair">Voltar ao menu</button></section>
+<script type="module" src="js/principal.js"></script>
+</body>
+</html>

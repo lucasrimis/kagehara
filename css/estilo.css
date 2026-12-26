@@ -1,0 +1,54 @@
+:root { --nanquim: #1d1a1c; --papel: #f0e5cb; --carmim: #b52f1a; --mar: #245a53; --titulo: "Yuji Syuku", "Yu Mincho", serif; --pincel: "Yuji Boku", "Yu Mincho", serif; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: var(--papel); color: var(--nanquim); font: 500 15px/1.45 "Zen Kaku Gothic New", "Segoe UI", sans-serif; }
+#tela { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+body:not(.camera) .so-cam, body:not(.camera) .cam, body:not(.camera) #previa, body.camera .tec { display: none; }
+button { font: 700 16px/1.2 "Zen Kaku Gothic New", "Segoe UI", sans-serif; color: var(--papel); background: var(--p-tinta) center / 100% 100% no-repeat; border: 0; padding: 17px 30px; cursor: pointer; transition: transform .15s; }
+button:hover { transform: translateX(6px); } button:focus-visible { outline: 2px solid var(--carmim); outline-offset: 2px; } button:disabled { opacity: .55; cursor: wait; }
+button.forte { background-image: var(--p-carmim); color: #fff8e8; }
+
+.painel { position: fixed; inset: 0 auto 0 0; width: min(600px, 100%); padding: 32px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; background: linear-gradient(90deg, var(--papel) 62%, rgba(240, 229, 203, 0)); overflow-y: auto; }
+.painel > * { max-width: 420px; }
+h1, h2 { font-family: var(--titulo); font-weight: 400; line-height: 1.05; text-wrap: balance; } h1 { font-family: var(--pincel); font-size: clamp(54px, 7.4vw, 92px); } h2 { font-size: 46px; }
+.selo { font: 25px/1.05 var(--pincel); width: 48px; padding: 7px 0; text-align: center; writing-mode: vertical-rl; display: grid; place-items: center; height: 72px; background: var(--carmim); color: var(--papel); border-radius: 5px; }
+.lema { font-size: 19px; margin-bottom: 12px; } .nota { font-size: 14px; color: #4d453d; margin-top: 10px; } .nota b { color: var(--nanquim); }
+.painel button { min-width: 320px; text-align: left; } #estado:empty { display: none; } #estado { color: var(--mar); font-weight: 700; } #estado.erro { color: #97230f; }
+dl { display: flex; gap: 36px; margin: 8px 0 12px; } dt { font-size: 14px; color: #4d453d; } dd { margin: 0; font: 38px var(--titulo); }
+
+#hud { position: fixed; inset: 0; pointer-events: none; --halo: 0 0 2px var(--papel), 0 0 4px var(--papel), 0 0 6px var(--papel), 0 0 10px var(--papel), 0 0 16px var(--papel); } #hud button { pointer-events: auto; }
+#hud > * { position: absolute; } ul { list-style: none; padding: 0; }
+.barras { top: 16px; left: 20px; width: min(340px, 32vw); display: grid; gap: 2px; }
+.barra { display: grid; grid-template-columns: 74px 1fr; align-items: center; font: 19px var(--titulo); text-shadow: var(--halo); }
+u { display: block; height: 28px; padding: 5px 6px; background: var(--p-tinta) center / 100% 100% no-repeat; text-decoration: none; }
+u i { display: block; height: 100%; background: var(--p-carmim) center / 100% 100% no-repeat; } #ki u { height: 22px; width: 86%; } #ki i { background-image: var(--p-mar); filter: brightness(1.7); }
+.topo { top: 10px; left: 50%; transform: translateX(-50%); text-align: center; } #onda { font: 30px var(--titulo); text-shadow: var(--halo); }
+#chefe { width: min(420px, 34vw); font: 19px var(--titulo); text-shadow: var(--halo); } #chefe i { background-image: var(--p-ouro); }
+.placar { top: 8px; right: 24px; text-align: right; font-family: var(--titulo); text-shadow: var(--halo); } #pontos { font-size: 38px; line-height: 1.1; font-variant-numeric: tabular-nums; } #combo { font-size: 22px; color: var(--carmim); }
+#tecnicas { left: 20px; bottom: 18px; width: 232px; display: grid; gap: 4px; }
+#tecnicas li { display: grid; grid-template-columns: 1fr auto; padding: 4px 14px 4px 15px; background: linear-gradient(90deg, rgba(240, 229, 203, .95) 70%, rgba(240, 229, 203, .55)); border-left: 5px solid var(--cor); font-size: 14px; line-height: 1.3; }
+#tecnicas .custo { color: var(--mar); font-weight: 700; } .como { grid-column: 1 / -1; color: #4d453d; font-size: 13px; } .como.cam { display: flex; gap: 4px; } .como img { height: 38px; opacity: .9; } .como img.feito { opacity: 1; background: #e58b6c; } #tecnicas li.sem b { opacity: .45; }
+#armas { bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; } #armas li { width: 114px; padding: 6px 4px 9px; text-align: center; background: rgba(240, 229, 203, .78); font-size: 13px; line-height: 1.3; opacity: .75; } #armas img { height: 42px; display: block; margin: 0 auto 2px; } #armas b { display: block; white-space: nowrap; } #armas small { font-size: 12px; color: #4d453d; } #armas .ativa { opacity: 1; background: linear-gradient(var(--carmim), var(--carmim)) bottom / 100% 4px no-repeat, var(--papel); }
+body.camera small::after { content: attr(data-cam); } body:not(.camera) small::after { content: attr(data-tec); }
+#aviso { bottom: 146px; left: 50%; transform: translateX(-50%); background: var(--p-tinta) center / 100% 100% no-repeat; color: var(--papel); padding: 11px 32px; font-weight: 700; white-space: nowrap; } #aviso:empty { display: none; }
+#treino { top: 78px; right: 20px; width: 320px; background: var(--papel); padding: 16px 18px; border-top: 5px solid var(--nanquim); border-bottom: 5px solid var(--nanquim); } #treino strong { font: 23px/1.2 var(--titulo); } #treino p { margin: 6px 0 10px; } #treino button { font-size: 14px; padding: 11px 17px; margin-right: 4px; }
+#canto { right: 20px; bottom: 18px; width: 232px; text-align: right; font-size: 13px; font-weight: 700; text-shadow: var(--halo); } #previa { display: block; width: 100%; border: 4px solid var(--nanquim); background: var(--nanquim); } #voz { color: var(--mar); } #voz.ruim { color: #97230f; } #mic { height: 12px; padding: 3px; margin: 3px 0; } #mic i { background-image: var(--p-ouro); transform-origin: left; } #ouvi { color: #97230f; font-size: 15px; }
+@media (max-height: 680px), (max-width: 900px) { #tecnicas { width: 200px; gap: 3px; } #tecnicas li { font-size: 12.5px; padding-block: 2px; } .como { font-size: 12px; } .como img { height: 28px; } #armas li { width: 98px; font-size: 12px; } #armas img { height: 30px; } #canto { width: 170px; font-size: 12px; } #aviso { bottom: 118px; } #treino { width: 290px; padding: 12px; } #treino button { padding: 10px 12px; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Celular e tablet */
+body:not(.toque) .so-toque, body.toque .so-tecla { display: none !important; } #girar { display: none; }
+.toque { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+.toque.camera #esquiva { display: none; } .toque:not(.camera) .so-cam { display: none; }
+.toque #hud { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.toque #tecnicas { left: 10px; bottom: 10px; width: 226px; grid-template-columns: 1fr 1fr; gap: 5px; } .toque #tecnicas li { pointer-events: auto; touch-action: none; min-height: 40px; align-items: center; padding: 3px 7px; font-size: 12px; line-height: 1.15; } .toque #tecnicas .como { display: none; } .toque #tecnicas li:active, .toque #armas li:active { background-color: #e9b9a2; }
+.toque #armas { bottom: 10px; } .toque #armas li { pointer-events: auto; touch-action: none; width: 84px; font-size: 11.5px; padding: 4px 2px 7px; } .toque #armas img { height: 28px; } .toque #armas small { display: none; }
+.toque .barras { top: 8px; left: 10px; width: 220px; } .toque .barra { grid-template-columns: 58px 1fr; font-size: 15px; } .toque u { height: 22px; padding: 4px 5px; } .toque #ki u { height: 18px; } .toque #onda { font-size: 21px; } .toque .topo { top: 6px; } .toque #chefe { font-size: 15px; width: 220px; }
+.toque .placar { top: 4px; right: 118px; } .toque.camera .placar { right: 196px; } .toque #pontos { font-size: 25px; } .toque #combo { font-size: 16px; }
+#menuToque { top: 8px; right: 10px; display: flex; flex-direction: row-reverse; gap: 6px; } #menuToque button { min-width: 46px; height: 42px; padding: 0 10px; font-size: 15px; touch-action: manipulation; } #menuToque .mudo { opacity: .5; text-decoration: line-through; }
+#esquiva { right: 10px; bottom: 10px; display: flex; gap: 6px; } #esquiva button { width: 58px; height: 58px; padding: 0; font-size: 20px; touch-action: none; } .toque button:hover { transform: none; }
+.toque #canto { right: 10px; bottom: 10px; width: 132px; font-size: 11px; line-height: 1.25; } .toque #ouvi { font-size: 13px; }
+.toque #aviso { bottom: 88px; font-size: 13px; padding: 8px 22px; }
+.toque #treino { top: 56px; right: 10px; width: 250px; padding: 8px 12px; border-width: 3px; font-size: 13px; } .toque #treino strong { font-size: 17px; } .toque #treino p { margin: 3px 0 6px; } .toque #treino button { padding: 11px 12px; font-size: 12.5px; }
+@media (max-height: 500px) { .painel { justify-content: safe center; gap: 9px; padding-block: 14px; padding-left: max(28px, env(safe-area-inset-left)); } .painel button { padding-block: 13px; } .selo { display: none; } h1 { font-size: 46px; } h2 { font-size: 32px; } .lema { font-size: 16px; margin-bottom: 2px; } .nota { font-size: 12.5px; margin-top: 2px; } dl { margin: 0; } dd { font-size: 28px; } }
+@media (orientation: portrait) { .toque #girar { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; text-align: center; gap: 8px; padding: 24px; background: var(--papel); } #girar b { font: 400 34px/1.15 var(--titulo); } }
