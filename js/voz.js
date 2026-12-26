@@ -31,13 +31,13 @@ const FALAS = {
     modelo: 'de-0.15', frases: ['feuerball', 'feuer ball', 'feuer', 'ball', 'sonnen samen', 'sonnen', 'samen', 'mond klinge', 'mond', 'klinge', 'tausend kraniche', 'tausend', 'kraniche', 'smaragd taifun', 'smaragd', 'taifun', 'himmels stoß', 'himmels', 'stoß', 'spiral chakra', 'chakra spirale', 'spirale', 'spiral', 'chakra', 'papier bombe', 'papier', 'bombe', 'stern'],
     comuns: 'der die das ein eine einen und oder aber wenn weil dass ich du er sie es wir ihr mich dich ihn uns euch mein dein sein unser ist sind war waren bin bist habe hast hat haben hatte kann kannst können will willst wollen soll muss müssen darf nicht kein keine ja nein okay hallo hey was wann wo warum wer wie welche alle alles etwas nichts viel viele mehr wenig sehr nur auch schon noch wieder jetzt dann hier dort da heute morgen gestern tag nacht zeit jahr woche gehen geht ging komm kommen kommt machen macht gemacht sehen sieh schau sagen sagt gesagt wissen weiß denken glaube brauche mag liebe warte warten stopp start spiel spielen spielt gewonnen verloren gut schlecht toll schön groß klein neu alt eins zwei drei vier fünf sechs sieben acht neun zehn für von mit ohne zu in im an am auf aus bei bis nach vor über unter um durch haus auto hund katze mann frau leute freund mutter vater bruder schwester wasser essen handy tür hand hände kopf himmel sonne sommer montag sonntag groß bloß los fall fallen bald feier teuer steuer kling klingel gern gestern',
     comandos: [
-      ['espiral', /\bspirale?\b/], ['repulsao', /\bhimmels ?sto(ß|ss)\b/], ['tufao', /\btaifun\b|\bsmaragd\b/], ['brasa', /\bfeuer ?ball\b/], ['semente', /\bsonnen ?samen\b/], ['lua', /\bmond ?klinge\b/], ['garcas', /\bkraniche\b/],
+      ['espiral', /\bspirale?\b/], ['repulsao', /\bhimmels ?sto(ß|ss)(?![a-zß])/], ['tufao', /\btaifun\b|\bsmaragd\b/], ['brasa', /\bfeuer ?ball\b/], ['semente', /\bsonnen ?samen\b/], ['lua', /\bmond ?klinge\b/], ['garcas', /\bkraniche\b/],
       ['arma0', /\bkunai\b/], ['arma1', /\bshuriken\b|\bstern\b/], ['arma2', /\bpapier ?bombe\b|\bbombe\b/],
     ],
     completo: /spiral chakra|chakra spirale|himmels ?sto(ß|ss)|smaragd ?taifun|feuer ?ball|sonnen ?samen|mond ?klinge|tausend kraniche|papier ?bombe/,
   },
 };
-const juntar = s => idioma === 'de' ? s.replace(/\b(sonnen|mond|himmels|papier|smaragd|spiral|feuer) (samen|klinge|stoß|bombe|taifun|chakra|ball)\b/g, '$1$2') : idioma === 'pt' ? s.replaceAll('chácara', 'chakra') : s; // o reconhecedor separa ou troca algumas palavras
+const juntar = s => idioma === 'de' ? s.replace(/\b(sonnen|mond|himmels|papier|smaragd|spiral|feuer) (samen|klinge|stoß|bombe|taifun|chakra|ball)(?![a-zß])/g, '$1$2') : idioma === 'pt' ? s.replaceAll('chácara', 'chakra') : s; // o reconhecedor separa ou troca algumas palavras
 export const normalizar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** Último comando falado na frase, ou null. */
 export function interpretar(texto, F = FALAS[idioma]) {
