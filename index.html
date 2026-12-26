@@ -15,7 +15,7 @@
 
 <div id="hud" hidden>
   <div class="barras"><div class="barra" id="vida"><span>Vida</span><u><i></i></u></div><div class="barra" id="ki"><span>Chakra</span><u><i></i></u></div></div>
-  <div class="topo"><div id="onda"></div><div id="chefe" hidden><span>Mestre Mariposa</span><u><i></i></u></div></div>
+  <div class="topo"><div id="onda"></div><div id="chefe" hidden><span id="nomeChefe">Mestre Mariposa</span><u><i></i></u></div></div>
   <div class="placar"><div id="pontos">0</div><div id="combo"></div></div>
   <ul id="tecnicas"></ul>
   <ul id="armas"></ul>
@@ -39,10 +39,19 @@
   <h2>Escolha o caminho</h2>
   <button id="irTreino" class="forte">Treinar os movimentos</button>
   <button id="irCombate">Ir para o combate</button>
+  <button id="irOnline">Duelo online 1 contra 1</button>
   <p class="nota so-cam">Fique a cerca de um metro da câmera, com rosto e ombros visíveis. <b>Uma mão</b> usa armas; <b>duas mãos</b> fazem selos.</p>
 </section>
 <div id="girar" role="status"><b>Vire o celular de lado</b><span>O Kagehara é jogado na horizontal.</span></div>
-<section id="pausa" class="painel" hidden><h2>Pausa</h2><button id="continuar" class="forte">Continuar</button><button class="sair">Sair para o menu</button></section>
+<section id="online" class="painel" hidden>
+  <h2>Duelo online</h2>
+  <div id="escolha"><button id="criarSala" class="forte">Criar sala</button>
+  <form id="entrarSala"><label for="codigo">Ou entre com o código do seu amigo</label><div><input id="codigo" maxlength="6" placeholder="ABCDEF" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Entrar</button></div></form></div>
+  <div id="sala" hidden><p>Passe este código para o seu amigo:</p><output id="codigoSala"></output><button id="convidar" class="forte">Enviar convite</button></div>
+  <p id="estadoSala" role="status"></p>
+  <button id="voltarOnline">Voltar</button>
+</section>
+<section id="pausa" class="painel" hidden><h2>Pausa</h2><p id="avisoPausa" hidden>O duelo continua enquanto este menu está aberto.</p><button id="continuar" class="forte">Continuar</button><button class="sair">Sair para o menu</button></section>
 <section id="fim" class="painel" hidden><h2></h2><p></p><dl></dl><button id="deNovo" class="forte">Lutar de novo</button><button class="sair">Voltar ao menu</button></section>
 <script type="module" src="js/principal.js"></script>
 </body>

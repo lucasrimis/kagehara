@@ -4,8 +4,10 @@ import { iconeArma, iconeSelo, poseEm, prepararCla, urlPincelada } from './arte.
 import { Rastreador } from './rastreio.js';
 import { Voz } from './voz.js';
 import { Som } from './som.js';
+import { Rede, explicar, limparCodigo } from './rede.js';
+import { Duelo } from './duelo.js';
 const $ = s => document.querySelector(s), som = new Som(), motor = new MotorGestos();
-const telas = ['inicio', 'modos', 'pausa', 'fim'];
+const telas = ['inicio', 'modos', 'online', 'pausa', 'fim'];
 const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('#hud').hidden = !!id && id !== 'pausa'; if (id) $('#' + id).querySelector('button')?.focus(); };
 // Celular e tablet: toque no lugar de mouse e teclado.
 const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
@@ -30,16 +32,16 @@ const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#p
 const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
 function hud() {
   el.vida.style.clipPath = `inset(0 ${100 - jogo.vida}% 0 0)`; el.ki.style.clipPath = `inset(0 ${100 - jogo.ki}% 0 0)`;
-  por(el.onda, jogo.modo === 'treino' ? 'Treino' : `Onda ${jogo.onda} de 5`); por(el.pontos, jogo.pontos.toLocaleString('pt-BR')); por(el.combo, jogo.combo > 1 ? `${jogo.combo} acertos` : '');
+  por(el.onda, duelo.ativo ? `Rodada ${duelo.n} · ${duelo.meus} a ${duelo.dele}` : jogo.modo === 'treino' ? 'Treino' : `Onda ${jogo.onda} de 5`); por(el.pontos, jogo.pontos.toLocaleString('pt-BR')); por(el.combo, jogo.combo > 1 ? `${jogo.combo} acertos` : '');
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `Papel bomba ×${jogo.bombas}`);
   for (const li of el.tecs) {
     const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < TECNICAS[id].custo);
     if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } li.querySelectorAll('img').forEach((im, i) => im.classList.toggle('feito', i < n)); }
   }
-  const ch = jogo.inimigos.find(e => e.tipo === 'mestre'); el.chefe.hidden = !ch; if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
+  const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa'); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
   el.treino.hidden = jogo.modo !== 'treino';
   if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${toque && !camera ? NOMES_TOQUE[p[0]] : p[1]}` : 'Treino completo'); por($('#treino p'), p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.'); $('#pular').hidden = !p; }
-  let a = ''; if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = 'Mostre suas mãos para a câmera'; else if (!rastreador.corpo) a = 'Afaste-se um pouco: preciso ver seu rosto e ombros'; else if (motor.modo === 'selos') a = motor.sequencia.length ? 'Selos: ' + motor.sequencia.map(s => NOMES_SELO[s]).join(' › ') : 'Duas mãos: modo selos'; }
+  let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = 'Conexão instável: esperando o rival…'; else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = 'Mostre suas mãos para a câmera'; else if (!rastreador.corpo) a = 'Afaste-se um pouco: preciso ver seu rosto e ombros'; else if (motor.modo === 'selos') a = motor.sequencia.length ? 'Selos: ' + motor.sequencia.map(s => NOMES_SELO[s]).join(' › ') : 'Duas mãos: modo selos'; }
   por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
 }
 
@@ -69,6 +71,7 @@ function lerMouse() {
 addEventListener('pointermove', e => { if (e.target.closest?.('button, li')) return; mouse.x = e.clientX; mouse.y = e.clientY; });
 $('#tela').addEventListener('pointerdown', e => { if (!camera) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.baixo = true; lerMouse(); jogo._maos(.016); jogo.acionar(); } }); addEventListener('pointerup', () => mouse.baixo = false);
 addEventListener('keydown', e => {
+  if (e.target.closest?.('input')) return;
   const k = e.key.toLowerCase(); if (e.repeat) return; teclas.add(k);
   if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)');
   if (k === 'h') jogo.mostrarMaos = !jogo.mostrarMaos;
@@ -76,7 +79,7 @@ addEventListener('keydown', e => {
   if ('qwe'.includes(k)) jogo.selecionarArma('qwe'.indexOf(k)); if (k >= '1' && k <= '9') jogo.tecnica(Object.keys(TECNICAS)[k - 1]);
 });
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
-document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.ativo()) pausar(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.ativo() && !duelo.ativo) pausar(); });
 
 for (const b of document.querySelectorAll('#esquiva button')) { b.onpointerdown = () => teclas.add(b.dataset.dir); b.onpointerup = b.onpointercancel = b.onpointerleave = () => teclas.delete(b.dataset.dir); }
 el.tecs.forEach(li => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.tecnica(li.dataset.id); }));
@@ -92,25 +95,62 @@ let acesa = null;
 async function manterAcesa() { try { if (!acesa || acesa.released) acesa = await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ } }
 
 let antes = null;
-function pausar() { if (jogo.ativo()) { antes = jogo.modo; jogo.modo = 'pausa'; som.tensao = 0; mostrar('pausa'); } else if (jogo.modo === 'pausa') { jogo.modo = antes; som.tensao = 1; mostrar(null); } }
+function pausar() { $('#avisoPausa').hidden = !duelo.ativo; if (duelo.ativo) { if (jogo.modo === 'duelo') mostrar($('#pausa').hidden ? 'pausa' : null); return; } if (jogo.ativo()) { antes = jogo.modo; jogo.modo = 'pausa'; som.tensao = 0; mostrar('pausa'); } else if (jogo.modo === 'pausa') { jogo.modo = antes; som.tensao = 1; mostrar(null); } }
 const comecar = modo => { telaCheia(); manterAcesa(); motor.zerar(); mostrar(null); jogo.comecar(modo); };
+/* Duelo online */
+const rede = new Rede({
+  aoLigar() { por($('#estadoSala'), ''); motor.zerar(); telaCheia(); manterAcesa(); mostrar(null); duelo.iniciar(); },
+  aoReceber: m => { if (duelo.ativo) duelo.receber(m); },
+  aoCair(motivo) { const jogava = duelo.ativo; sairDuelo(); irOnline(); erroSala(motivo === 'cheia' ? explicar({ type: 'cheia' }) : jogava ? 'Seu rival saiu ou perdeu a conexão.' : 'A conexão caiu. Tente de novo.'); },
+});
+const duelo = new Duelo(jogo, rede, {
+  rodada() { $('#deNovo').disabled = false; mostrar(null); },
+  aviso: t => por($('#fim p'), t),
+  fim(venci) { $('#fim h2').textContent = venci ? 'Você venceu o duelo' : 'Seu rival venceu'; $('#fim p').textContent = duelo.quer ? 'Seu rival quer revanche!' : 'Quer tentar de novo?'; $('#deNovo').textContent = 'Revanche'; $('#fim dl').innerHTML = `<div><dt>Rodadas</dt><dd>${duelo.meus} a ${duelo.dele}</dd></div>`; mostrar('fim'); },
+});
+const erroSala = t => { const s = $('#estadoSala'); s.className = 'erro'; s.textContent = t; }, avisoSala = t => { const s = $('#estadoSala'); s.className = ''; s.textContent = t; };
+function sairDuelo() { duelo.encerrar(); rede.fechar(); jogo.zerar(); som.tensao = 0; $('#deNovo').textContent = 'Lutar de novo'; $('#deNovo').disabled = false; }
+function irOnline() { $('#escolha').hidden = false; $('#sala').hidden = true; avisoSala(''); mostrar('online'); }
+const linkSala = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('sala', $('#codigoSala').textContent); return u.href; };
+$('#irOnline').onclick = irOnline; $('#voltarOnline').onclick = () => { rede.fechar(); mostrar('modos'); };
+$('#criarSala').onclick = async () => {
+  $('#escolha').hidden = true; avisoSala('Criando a sala…');
+  try { const cod = await rede.criar(); $('#codigoSala').textContent = cod; $('#sala').hidden = false; avisoSala('Esperando seu amigo entrar…'); }
+  catch (e) { if (e.message === 'cancelado') return; console.warn(e); rede.fechar(); $('#escolha').hidden = false; erroSala(explicar(e)); }
+};
+$('#codigo').oninput = e => { e.target.value = limparCodigo(e.target.value); };
+$('#entrarSala').onsubmit = async ev => {
+  ev.preventDefault(); const cod = limparCodigo($('#codigo').value); if (cod.length < 6) return erroSala('O código tem 6 letras.');
+  $('#codigo').blur(); $('#escolha').hidden = true; avisoSala('Entrando na sala…');
+  try { await rede.entrar(cod); } catch (e) { if (e.message === 'cancelado') return; console.warn(e); $('#escolha').hidden = false; erroSala(explicar(e)); }
+};
+$('#convidar').onclick = async () => {
+  const url = linkSala(), text = `Duelo no Kagehara! Código da sala: ${$('#codigoSala').textContent}`;
+  try { if (toque && navigator.share) await navigator.share({ title: 'Kagehara', text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); avisoSala('Convite copiado. Cole em uma mensagem para o seu amigo.'); } }
+  catch (e) { if (e.name !== 'AbortError') avisoSala('Não consegui copiar. Passe as 6 letras para o seu amigo.'); }
+};
+const convite = limparCodigo(new URLSearchParams(location.search).get('sala')); if (convite.length === 6) $('#codigo').value = convite;
+const aposEntrada = () => convite.length === 6 && !rede.usouConvite ? (rede.usouConvite = true, irOnline()) : mostrar('modos');
+setInterval(() => { if (duelo.ativo && performance.now() - duelo.ouvido > 15000 && !document.hidden) { sairDuelo(); irOnline(); erroSala('Seu rival saiu ou perdeu a conexão.'); } }, 1000);
+setInterval(() => { if (duelo.ativo) rede.enviar({ t: 'vivo' }); }, 1000);
+
 const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? jogo.selecionarArma(+id[4]) : jogo.tecnica(id); },
   s => { estadoVoz = s; por($('#voz'), { carregando: 'Voz: carregando (32 MB na primeira vez)…', ouvindo: 'Voz: pode falar', navegador: 'Voz: ouvindo pelo navegador', negada: 'Voz: microfone bloqueado. ' + DICA_VOZ, semMicrofone: 'Voz: nenhum microfone encontrado. ' + DICA_VOZ, indisponivel: 'Voz indisponível. ' + DICA_VOZ }[s]); $('#voz').classList.toggle('ruim', !['ouvindo', 'navegador', 'carregando'].includes(s)); },
   t => { por($('#ouvi'), `Ouvi: “${t}”`); clearTimeout(ouviT); ouviT = setTimeout(() => por($('#ouvi'), ''), 4000); });
 
 $('#comCamera').onclick = async () => {
   som.iniciar(); const b = $('#comCamera'), st = $('#estado'); b.disabled = true; st.className = '';
-  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; mostrar('modos'); }
+  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
   catch (e) {
     console.error(e); rastreador?.stream?.getTracks().forEach(t => t.stop()); rastreador = null; st.className = 'erro';
     st.textContent = { NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.';
   }
   b.disabled = false;
 };
-$('#comMouse').onclick = () => { som.iniciar(); mostrar('modos'); };
-$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#deNovo').onclick = $('#lutar').onclick = () => comecar('combate');
+$('#comMouse').onclick = () => { som.iniciar(); aposEntrada(); };
+$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#lutar').onclick = () => comecar('combate'); $('#deNovo').onclick = () => { if (!duelo.ativo) return comecar('combate'); $('#deNovo').disabled = true; duelo.pedirRevanche(); };
 $('#pular').onclick = () => { jogo.passo++; jogo.feitos.clear(); }; $('#continuar').onclick = () => { telaCheia(); manterAcesa(); pausar(); };
-for (const b of document.querySelectorAll('.sair')) b.onclick = () => { jogo.zerar(); som.tensao = 0; mostrar('modos'); };
+for (const b of document.querySelectorAll('.sair')) b.onclick = () => { if (duelo.ativo) sairDuelo(); jogo.zerar(); som.tensao = 0; mostrar('modos'); };
 
 document.fonts.load('40px "Yuji Boku"', 'Aãç炎岩雷陽月鶴蛾戦嵐波渦').catch(() => {}); document.fonts.load('40px "Yuji Syuku"', 'Aãç').catch(() => {});
 let ult = performance.now();
@@ -122,4 +162,4 @@ function quadro(agora) {
 }
 if (toque) $('#comMouse').textContent = 'Jogar com toques na tela';
 mostrar('inicio'); requestAnimationFrame(quadro); prepararCla();
-window.kagehara = { get rastreador() { return rastreador; }, jogo, motor, voz, gesto };
+window.kagehara = { get rastreador() { return rastreador; }, jogo, motor, voz, gesto, rede, duelo };

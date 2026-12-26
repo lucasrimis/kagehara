@@ -233,10 +233,20 @@ const PAL = {
   batedor: { pano: '#4d5a62', som: '#2d363c', capa: '#c4361f', capaS: '#8e2016', masc: '#f3e8cf', olho: '#c4361f' },
   atirador: { pano: '#7d7a52', som: '#4e4c36', capa: '#d9a040', capaS: '#a06d25', masc: '#f3e8cf', olho: '#2c6a62' },
   bruto: { pano: '#4a3d40', som: '#2b2427', capa: '#a3a196', capaS: '#6b6a64', masc: '#ddd8c6', olho: '#d9722c' },
+  rival: { pano: '#2c6a62', som: '#1b423f', capa: '#d9a040', capaS: '#a06d25', masc: '#e6c79c', olho: '#1d1a1c' },
   mestre: { pano: '#2f3338', som: '#1d1f24', capa: '#efe2c2', capaS: '#c9b78e', masc: '#f8ecd0', olho: '#c4361f' },
 };
 const BRANCO = { pano: '#fff', som: '#fff', capa: '#fff', capaS: '#ffe', masc: '#fff', olho: '#fff' };
 
+/** Ninja do duelo: rosto coberto e chapéu de palha. */
+function chapeu(c, p) {
+  forma(c, [[-25, -178], [25, -178], [23, -160], [-23, -160]], p.masc, 4);
+  for (const l of [-1, 1]) { forma(c, [[l * 5, -169], [l * 18, -174], [l * 17, -166], [l * 8, -164]], p.olho); folha(c, l * 4, -174, 17, l > 0 ? -.3 : Math.PI + .3, 2.4, NANQUIM); }
+  tecido(c, [[-27, -162], [0, -165], [27, -162], [22, -146], [0, -138], [-22, -146]], p.som, 4);
+  pintar(c, [[-62, -176], [-30, -200], [0, -226], [30, -200], [62, -176], [30, -181], [0, -183], [-30, -181]], '#d8b878', 6, .4);
+  for (let i = -4; i <= 4; i++) folha(c, i * 1.5, -221, 44 + Math.abs(i) * 5, Math.PI / 2 - i * .27, 1.5, 'rgba(70,45,25,.65)');
+  for (const l of [-1, 1]) folha(c, l * 30, -181, 34, Math.PI / 2 + l * .35, 2, p.capa, l * 4);
+}
 function mascara(c, p, tipo) {
   for (const l of [-1, 1]) { // antenas plumadas
     folha(c, l * 6, -190, 58, l > 0 ? -.98 : Math.PI + .98, 4.5, NANQUIM, l * -7);
@@ -303,7 +313,7 @@ function pintarInimigo(c, e, t) {
   }
   tecido(c, [[-27, -148], [-34, -178], [-18, -204], [0, -208], [18, -204], [34, -178], [27, -148], [0, -140]], p.som, 5); // capuz
   tecido(c, [[-38, -152], [0, -161], [38, -152], [32, -136], [8, -124], [-12, -128], [-32, -136]], p.capa, 5); tecido(c, [[-30, -143], [0, -138], [32, -144], [26, -134], [6, -126], [-16, -131]], p.capaS);
-  mascara(c, p, e.tipo); c.restore();
+  e.tipo === 'rival' ? chapeu(c, p) : mascara(c, p, e.tipo); c.restore();
   if (!pincel.branco) for (let i = 0; i < 9; i++) { // respingos e riscos soltos do pincel
     const a = acaso(e.id * 9 + i), l = i % 2 ? 1 : -1, x = l * (34 + a * 34), y = -12 - acaso(e.id * 5 + i * 3) * 150;
     if (i < 6) circ(c, x, y, .8 + a * 2.1, 'rgba(29,26,28,.8)'); else folha(c, x, y, 14 + a * 14, Math.PI / 2 + l * .3, 1.3, 'rgba(29,26,28,.6)', 3);
@@ -315,7 +325,7 @@ function quadroPintado(tipo, pose, k, branco) {
   const ch = tipo + pose + k + (branco ? 'b' : ''); let q = quadros.get(ch); if (q) return q;
   if (branco) { const base = quadroPintado(tipo, pose, k); q = sprite(base.width, base.height, c => { c.drawImage(base, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,252,240,.82)'; c.fillRect(0, 0, base.width, base.height); }); }
   else {
-    const f = k / POSES_CLA[pose] * TAU, seed = { batedor: 1, atirador: 2, bruto: 3, mestre: 4 }[tipo];
+    const f = k / POSES_CLA[pose] * TAU, seed = { batedor: 1, atirador: 2, bruto: 3, mestre: 4, rival: 5 }[tipo];
     q = sprite(440 * ESCALA, 370 * ESCALA, c => { c.setTransform(ESCALA, 0, 0, ESCALA, 220 * ESCALA, 340 * ESCALA); desenharInimigo(c, { tipo, id: seed, fase: f, estado: pose, flash: 0 }, f / 5); });
   }
   quadros.set(ch, q); return q;
@@ -327,7 +337,7 @@ export function mostrarInimigo(c, e, t) {
 }
 /** Pinta as poses aos poucos enquanto o menu está aberto. */
 export function prepararCla() {
-  const fila = []; for (const tipo of ['batedor', 'atirador', 'bruto', 'mestre']) for (const pose in POSES_CLA) for (let k = 0; k < POSES_CLA[pose]; k++) fila.push([tipo, pose, k]);
+  const fila = []; for (const tipo of ['batedor', 'atirador', 'bruto', 'mestre', 'rival']) for (const pose in POSES_CLA) for (let k = 0; k < POSES_CLA[pose]; k++) fila.push([tipo, pose, k]);
   const passo = () => { const q = fila.shift(); if (!q) return; quadroPintado(...q); quadroPintado(...q, true); setTimeout(passo, 25); }; setTimeout(passo, 300);
 }
 let bonecoPronto = {};

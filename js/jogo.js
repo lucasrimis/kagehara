@@ -1,5 +1,6 @@
 // Regras do combate e desenho da cena em primeira pessoa.
 import * as A from './arte.js';
+import { ATAQUES, LONGE } from './duelo.js';
 const R = Math.random, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const ARMAS = [{ nome: 'Kunai', sinal: 'um' }, { nome: 'Shuriken', sinal: 'lamina' }, { nome: 'Papel bomba', sinal: 'tres' }];
 export const TECNICAS = {
@@ -16,6 +17,7 @@ export const TECNICAS = {
 const TIPOS = {
   batedor: { vida: 2, vel: 6.2, alt: 1.85, dano: 10, pontos: 100 }, atirador: { vida: 2, vel: 5, alt: 1.85, dano: 9, pontos: 150 },
   bruto: { vida: 9, vel: 3.4, alt: 2.35, dano: 20, pontos: 300 }, mestre: { vida: 55, vel: 4.5, alt: 3, dano: 18, pontos: 2000 },
+  rival: { vida: 100, vel: 0, alt: 1.85, dano: 0, pontos: 0 },
   boneco: { vida: 6, vel: 0, alt: 1.8, dano: 0, pontos: 0 },
 };
 const ONDAS = [
@@ -52,11 +54,11 @@ export class Jogo {
   }
   zerar() {
     Object.assign(this, { modo: 'menu', t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [],
-      arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
+      arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
   }
   comecar(modo) {
     this.zerar(); this.modo = modo; this.som.tensao = 1;
-    if (modo === 'treino') { this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else this.proximaOnda();
+    if (modo === 'treino') { this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda();
   }
   proximaOnda() {
     this.onda++; this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = this.onda >= 3 ? 2 : 1; this.som.tocar('onda');
@@ -89,19 +91,22 @@ export class Jogo {
   selecionarArma(i) { if (this.arma !== i) { this.arma = i; this.som.tocar('selo'); this.feitos.add('arma'); } }
   acionar(sx = this.mira.x, sy = this.mira.y) { if (this.carga?.id === 'repulsao') this.repelir(); else if (this.carga) this.soltar(sx, sy); else this.lancar(sx, sy); }
   lancar(sx, sy, alvo = this.alvoEm(sx, sy), mira = { x: sx, y: sy }) {
-    if (!this.ativo() || this.recarga > 0) return;
+    if (!this.pode() || this.recarga > 0) return;
     if (this.arma === 2 && this.bombas < 1) { this.som.tocar('negado'); return this.texto('Sem papel bomba', this.W / 2, this.H * .7, '#f6ead0'); }
-    this.recarga = [.22, .38, .5][this.arma]; this.som.tocar('lancar'); if (this.arma === 2) this.bombas--;
+    this.recarga = [.22, .38, .5][this.arma]; this.som.tocar('lancar'); if (this.arma === 2) this.bombas--; if (this.duelo) this.recarga = ATAQUES[this.arma].pausa;
     for (const d of this.arma === 1 ? [-1, 0, 1] : [0]) this.atirar({ tipo: this.arma, dano: [2, 1.2, 0][this.arma] }, sx, sy, alvo, d * 1.5, 21, mira);
   }
   atirar(o, sx, sy, alvo, desvio, vel, mira = { x: sx, y: sy }) {
     const de = this.noMundo(sx, sy, 1.15), z = alvo ? alvo.z : 22, para = alvo ? { x: alvo.x, y: alvo.y + alvo.alt * .6, z } : this.noMundo(mira.x, mira.y, z);
     if (!alvo) para.y = Math.max(.2, para.y);
     const dx = para.x + desvio * (alvo ? .7 : 1.6) - de.x, dy = para.y - de.y, dz = Math.max(.5, z - 1.15), n = Math.hypot(dx, dy, dz);
+    if (this.duelo) { // sem perseguição: o rival pode desviar
+      vel = ATAQUES[o.tipo].vel; const e = this.duelo.rival; if (!desvio && e) this.duelo.disparou(o.tipo, +(de.x + dx / dz * (e.z - 1.15) - e.x).toFixed(2)); alvo = null;
+    }
     this.tiros.push({ ...de, vx: dx / n * vel, vy: dy / n * vel, vz: dz / n * vel, alvo: desvio ? null : alvo, rot: 0, vida: 2.2, atingidos: new Set(), vel, ...o });
   }
   tecnica(id) {
-    const T = TECNICAS[id]; if (!this.ativo() || !T) return false;
+    const T = TECNICAS[id]; if (!this.pode() || !T) return false;
     if (this.carga || this.sopro) return false;
     if (this.ki < T.custo && this.modo !== 'treino') { this.som.tocar('negado'); this.texto('Chakra insuficiente', this.W / 2, this.H * .7, '#f6ead0'); return false; }
     this.ki -= T.custo; if (this.modo === 'treino') this.ki = 100;
@@ -110,26 +115,28 @@ export class Jogo {
       brasa: () => { this.sopro = { t: 0 }; this.som.tocar('fogo'); },
       muralha: () => { this.muro = { t: 7, vida: 4, sobe: 0 }; this.som.tocar('pedra'); this.tremor = .5; this.poeira(0, 2.2, 14); },
       raio: () => {
-        const alvos = [...this.inimigos].sort((a, b) => a.z - b.z).slice(0, 5); this.raios = { t: .55, alvos: alvos.map(e => ({ x: e.x, z: e.z })), semente: R() * 1e4 };
+        const alvos = [...this.inimigos].sort((a, b) => a.z - b.z).slice(0, 5); if (this.duelo) return; this.raios = { t: .55, alvos: alvos.map(e => ({ x: e.x, z: e.z })), semente: R() * 1e4 };
         this.som.tocar('raio'); this.clarao = .5; this.tremor = .7; for (const e of alvos) this.ferir(e, 6, true);
       },
       garcas: () => { this.som.tocar('garcas'); for (let i = 0; i < 16; i++) this.depois(i * .07, () => { const e = this.inimigos.length ? this.inimigos[i % this.inimigos.length] : null; this.tiros.push({ tipo: 'garca', x: this.cam.x + (R() - .5) * 3.4, y: 1 + R() * 1.6, z: 1.2, vx: (R() - .5) * 9, vy: 2 + R() * 4, vz: 7, alvo: e, busca: true, vel: 17, vida: 3.5, rot: R() * 6, dano: 1.5, atingidos: new Set() }); }); },
     })[id]?.();
+    if (this.duelo && id !== 'repulsao') this.duelo.usou(id);
     if (T.carga) { this.carga = { id, t: 0 }; this.som.tocar('carga'); }
     if (id === 'espiral' && this.modo === 'treino' && !this.aoAlcance()) this.criar('boneco', this.cam.x, 3.6).perto = true;
     return true;
   }
   soltar(sx = this.mira.x, sy = this.mira.y, escolhido = null) {
-    if (!this.ativo() || !this.carga || this.carga.t < .45 || this.carga.id === 'repulsao') return;
+    if (!this.pode() || !this.carga || this.carga.t < .45 || this.carga.id === 'repulsao') return;
     if (this.carga.id === 'espiral') return this.perfurar();
     const { id } = this.carga; this.carga = null; this.recarga = .4; this.feitos.add('soltar'); this.tremor = .3; this.som.tocar('lua');
     const alvo = escolhido || this.alvoEm(sx, sy) || (id !== 'lua' ? [...this.inimigos].sort((a, b) => a.z - b.z)[0] : null);
     this.atirar({ tipo: id, dano: { lua: 8, semente: 12, tufao: 8 }[id], vida: 2.6 }, sx, sy, alvo, 0, { lua: 20, semente: 24, tufao: 17 }[id]);
   }
   /** Quem está perto o bastante para o golpe corpo a corpo. */
-  aoAlcance() { return this.inimigos.filter(e => e.z < 6 && !e.preso && e.estado !== 'empurrado').sort((a, b) => a.z - b.z)[0] || null; }
+  aoAlcance() { if (this.duelo) return this.duelo.rival || null; return this.inimigos.filter(e => e.z < 6 && !e.preso && e.estado !== 'empurrado').sort((a, b) => a.z - b.z)[0] || null; }
   /** Chakra Espiral: agarra quem está perto, perfura girando e o arremessa contra os que vêm atrás. */
   perfurar() {
+    if (this.duelo) return this.duelo.investir();
     const e = this.aoAlcance();
     if (!e) { if (this.recarga <= 0) { this.recarga = .7; this.som.tocar('negado'); this.texto('Longe demais!', this.W / 2, this.H * .62, '#f6ead0', .045); } return; }
     this.carga = null; this.recarga = .8; e.preso = true; e.casa ??= e.z; this.impacto = { e, t: 0, bat: 0, giro: this.t * 16 };
@@ -141,19 +148,22 @@ export class Jogo {
     e.z += (2.3 - e.z) * Math.min(1, dt * 16); e.y += (.12 - e.y) * Math.min(1, dt * 16); e.x += (this.cam.x - e.x) * Math.min(1, dt * 12);
     if ((k.bat -= dt) <= 0) { k.bat = .09; e.flash = .04; this.combo++; this.comboT = 2.6; this.maxCombo = Math.max(this.maxCombo, this.combo); this.pontos += 15; this.som.ruido(2200, 700, .09, .24, 'bandpass', 2); for (let i = 0; i < 3; i++) { const g = R() * 6.28, v = 4 + R() * 4; this.fx.push({ tipo: i < 1 ? 'folha' : 'fumo', x: e.x + Math.cos(g) * .7, y: e.y + e.alt * .55 + Math.sin(g) * .6, z: e.z - .2, vx: -Math.sin(g) * v, vy: Math.cos(g) * v, vz: 1, t: 0, max: .3 + R() * .35, r: i < 1 ? .07 : .07 + R() * .08, cor: i < 1 ? '#d94b33' : i % 2 ? '#8fdcff' : '#e8f9ff' }); } this.tremor = Math.max(this.tremor, .3); }
     if (k.t < .62) return;
-    this.impacto = null; e.preso = false; e.flash = .1; this.feitos.add('perfurou'); this.som.tocar('explosao'); this.tremor = 1; this.congela = .08; this.clarao = Math.max(this.clarao, .3);
+    this.impacto = null; e.preso = false; if (this.duelo) this.duelo.afasta = 1; e.flash = .1; this.feitos.add('perfurou'); this.som.tocar('explosao'); this.tremor = 1; this.congela = .08; this.clarao = Math.max(this.clarao, .3);
     this.fx.push({ tipo: 'anel', x: e.x, y: e.alt * .55, z: e.z, vx: 0, vy: 0, vz: 9, t: 0, max: .45, r: 2.2, cor: '#8fdcff' });
     for (let i = 0; i < 16; i++) { const a = R() * 6.28, v = 2 + R() * 5; this.fx.push({ tipo: 'bola', x: e.x, y: e.alt * .55, z: e.z + .3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 5, t: 0, max: .25 + R() * .35, r: .06 + R() * .16, cor: ['#1f7fc4', '#5cc8ff', '#d6f5ff', '#3aaee8'][i % 4] }); }
-    if (e.tipo === 'mestre') { this.ferir(e, 16, true); if (!this.inimigos.includes(e)) return; } else e.fatal = new Set();
+    if (e.tipo === 'mestre') { this.ferir(e, 16, true); if (!this.inimigos.includes(e)) return; } else if (e.tipo === 'rival') return; else e.fatal = new Set();
     Object.assign(e, { estado: 'empurrado', t: 0, vz: e.tipo === 'mestre' ? 12 : 30, vx: 0 });
   }
-  ativo() { return this.modo === 'combate' || this.modo === 'treino'; }
+  ativo() { return this.modo === 'combate' || this.modo === 'treino' || this.modo === 'duelo'; }
+  /** Entre as rodadas do duelo ninguém ataca. */
+  pode() { return this.ativo() && this.trava <= 0; }
   depois(t, f) { this.atrasos.push({ t, f }); }
   anunciar(nome, kanji, cor) { this.faixa = { nome, kanji, cor, t: 0 }; }
   texto(s, x, y, cor, tam = .035) { this.textos.push({ s, x, y, cor, t: 0, tam }); }
   /* ----- dano ----- */
   ferir(e, d, tec = false) {
     if (!this.inimigos.includes(e)) return;
+    if (e.tipo === 'rival') return this.faiscas(e, '#f6ead0', 3); // quem decide o dano é o aparelho do rival
     const p = this.proj(e.x, e.y + e.alt * .6, e.z);
     if (e.tipo === 'bruto' && !tec) { d *= .3; this.som.tocar('metal'); this.faiscas(e, '#fff0b8', 5); } else this.som.tocar('acerto');
     e.vida -= d; e.flash = .09; this.combo++; this.comboT = 2.6; this.maxCombo = Math.max(this.maxCombo, this.combo); this.ki = Math.min(100, this.ki + (tec ? 1 : 4)); this.feitos.add('acerto');
@@ -168,16 +178,18 @@ export class Jogo {
   }
   /** Repulsão Celeste: a frente da onda avança e arremessa para trás tudo o que alcança. */
   repelir() {
-    if (!this.ativo() || this.carga?.id !== 'repulsao' || this.carga.t < .2) return false;
+    if (!this.pode() || this.carga?.id !== 'repulsao' || this.carga.t < .2) return false;
+    this.duelo?.usou('repulsao');
     this.carga = null; this.recarga = .5; this.onda360 = { t: 0, r: .8, x: this.cam.x, atingidos: new Set() };
     this.som.tocar('explosao'); this.som.tocar('pedra'); this.tremor = 1; this.clarao = Math.max(this.clarao, .3); return true;
   }
   _onda(dt) {
     const o = this.onda360; if (!o) return; o.t += dt; o.r += dt * 34;
     if (o.r < 24) for (let i = 0; i < 3; i++) { const a = .3 + R() * 2.5; this.fx.push({ tipo: 'fumo', x: o.x + Math.cos(a) * o.r, y: .1, z: Math.max(.8, Math.sin(a) * o.r), vx: Math.cos(a) * 6, vy: 1 + R() * 2, vz: Math.sin(a) * 6, t: 0, max: .4 + R() * .4, r: .2 + R() * .25, cor: '#6d6472' }); }
+    if (this.duelo) for (const p of [...this.tiros]) if (p.inimigo && Math.hypot(p.x - o.x, p.z) < o.r) { this.tiros.splice(this.tiros.indexOf(p), 1); if (p.k === '0' || p.k === '1') this.duelo.devolver(p); else this.poeira(p.x, p.z, 3); }
     for (const p of this.tiros) if (p.inimigo && Math.hypot(p.x - o.x, p.z) < o.r) Object.assign(p, { inimigo: false, alvo: this.inimigos.includes(p.dono) ? p.dono : null, vel: 30, vx: 0, vy: 0, vz: 30, dano: 3, vida: 2 });
     for (const e of [...this.inimigos]) {
-      if (o.atingidos.has(e) || e.preso || Math.hypot(e.x - o.x, e.z) > o.r) continue;
+      if (o.atingidos.has(e) || e.preso || e.tipo === 'rival' || Math.hypot(e.x - o.x, e.z) > o.r) continue;
       o.atingidos.add(e); this.feitos.add('empurrou'); e.casa ??= e.z;
       this.ferir(e, e.tipo === 'mestre' ? 4 : 1.5, true); if (!this.inimigos.includes(e)) continue;
       Object.assign(e, { estado: 'empurrado', t: 0, vz: { mestre: 9, bruto: 22 }[e.tipo] || 32, vx: lim((e.x - o.x) * 1.4, -4, 4) });
@@ -204,7 +216,7 @@ export class Jogo {
         if (vivo && (k.bat -= dt) <= 0) { k.bat = .12; k.e.flash = .05; this.combo++; this.comboT = 2.6; this.maxCombo = Math.max(this.maxCombo, this.combo); this.pontos += 15; this.som.ruido(3800, 1400, .09, .22, 'bandpass', 3); this.faiscas(k.e, R() < .5 ? '#ffd35c' : '#c9ffe2', 7); this.tremor = Math.max(this.tremor, .22); }
       } else {
         if (!k.esfera) { k.esfera = true; this.som.tocar('explosao'); this.tremor = .8; this.clarao = Math.max(this.clarao, .25); }
-        if (vivo && k.e.tipo !== 'mestre') k.e.some = Math.max(0, 1 - (k.t - 1.1) / .5);
+        if (vivo && k.e.tipo !== 'mestre' && k.e.tipo !== 'rival') k.e.some = Math.max(0, 1 - (k.t - 1.1) / .5);
         if (!k.fim && k.t > 1.7) {
           k.fim = true; if (vivo) { k.e.preso = false; k.e.t = 0; if (k.e.tipo === 'mestre') k.e.estado = 'mirar'; this.ferir(k.e, k.e.tipo === 'mestre' ? 22 : 999, true); }
           for (const o of [...this.inimigos]) if (o !== k.e && !o.preso && Math.hypot(o.x - k.x, (o.z - k.z) * .7) < 2.6) this.ferir(o, 6, true);
@@ -253,7 +265,7 @@ export class Jogo {
     if (this.muro) { this.muro.sobe = Math.min(1, this.muro.sobe + dt * 5); if ((this.muro.t -= dt) <= 0) this.muro = null; }
     if (this.raios && (this.raios.t -= dt) <= 0) this.raios = null;
     this._onda(dt); this._cortes(dt); this._impacto(dt); this._sopro(dt); for (const e of [...this.inimigos]) if (this.ativo()) this._inimigo(e, dt);
-    this._tiros(dt);
+    this._tiros(dt); this.duelo?.atualizar(dt);
     if (this.modo === 'treino') {
       if (Math.abs(this.cam.x) > .6) this.feitos.add('esquiva');
       if (this.entrada.maos.length) this.feitos.add('mao');
@@ -278,7 +290,7 @@ export class Jogo {
     this.atirar({ tipo: 'fogo', dano: 8, vida: 2.4 }, lim(m.x, this.W * .12, this.W * .88), lim(m.y, this.H * .3, this.H * .7), alvo, 0, 15);
   }
   _inimigo(e, dt) {
-    e.flash -= dt; e.t += dt; if (e.estado === 'empurrado' && !e.preso) return this._empurrado(e, dt); if (e.tipo === 'boneco' || e.preso) return;
+    e.flash -= dt; e.t += dt; if (e.tipo === 'rival') return this.duelo?.mover(e, dt); if (e.estado === 'empurrado' && !e.preso) return this._empurrado(e, dt); if (e.tipo === 'boneco' || e.preso) return;
     const golpear = () => {
       if (this.bloquear()) return; if (Math.abs(this.cam.x - e.golpeX) > .55) this.esquivou(); else this.sofrer(e.dano);
     };
@@ -308,7 +320,8 @@ export class Jogo {
       if (p.tipo === 'fogo') for (let i = 0; i < 3; i++) this.fx.push({ tipo: 'bola', x: p.x + (R() - .5) * 1.1, y: p.y + (R() - .4) * 1.1, z: p.z - .3, vx: (R() - .5) * 1.5, vy: .6 + R() * 1.6, vz: 2, t: 0, max: .25 + R() * .4, r: .1 + R() * .2, cor: ['#5e1a12', '#c23a20', '#ee7424', '#ffb836'][Math.floor(R() * 4)] });
       if (p.tipo === 'tufao') for (let i = 0; i < 3; i++) { const a = R() * 6.28, q = 1.1 + R() * .8; this.fx.push({ tipo: 'faisca', x: p.x + Math.cos(a) * q, y: p.y + Math.sin(a) * q * .3, z: p.z, vx: -Math.sin(a) * 6, vy: R() * 1.5, vz: 3, t: 0, max: .25 + R() * .3, r: .035, cor: R() < .3 ? '#ffd98a' : '#b8ffd9' }); }
       const z0 = p.z; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += dt * 16; p.vida -= dt; let fim = p.vida <= 0 || p.z > 60;
-      if (p.inimigo) {
+      if (p.duelo) { if (this.duelo?.chegada(p, dt) ?? true) fim = true; }
+      else if (p.inimigo) {
         const s = this.proj(p.x, p.y, p.z);
         if (p.z < 5 && p.z > .6 && this.mira.vel > 1.5 && Math.hypot(s.x - this.mira.x, s.y - this.mira.y) < this.H * .16) {
           this.som.tocar('metal'); this.texto('Rebatida!', s.x, s.y, '#ffc75c', .045); this.pontos += 80; this.ki = Math.min(100, this.ki + 10);
@@ -357,6 +370,11 @@ export class Jogo {
     for (const k of this.cortes) itens.push({ z: k.z - .6, f: () => this._desCorte(k) });
     const im = this.impacto; if (im) itens.push({ z: im.e.z - .5, f: () => { const q = this.proj(im.e.x, im.e.y + im.e.alt * .55, im.e.z); A.concha(c, q.x, q.y + H * .05, Math.min(H * .34, H * .15 * (1 + im.t * 1.7)), im.giro, 0, -.4); } });
     if (this.muro) itens.push({ z: 2.2, f: () => this._desMuro() });
+    const D = this.duelo, rv = D?.rival;
+    if (rv && D.remoto.m > 0) itens.push({ z: rv.z - 1, f: () => this._desMuro(rv.x, rv.z - 1, { vida: D.remoto.m, sobe: 1 }) });
+    if (rv && D.remoto.k) itens.push({ z: rv.z - .2, f: () => this._desCargaRival(rv, D.remoto.k) });
+    if (rv && D.ele && !D.ele.feito) itens.push({ z: rv.z - .3, f: () => this._desCargaRival(rv, 'espiral') });
+    if (D?.marca) itens.push({ z: 2.4, f: () => { const q = this.proj(D.marca.x, 0, 2.4), r = q.e * .8, k = D.marca.t / .75; c.lineWidth = 6; for (const [f, cor] of [[1, A.NANQUIM], [.94, '#ffc247'], [k, '#fff0b8']]) { c.strokeStyle = cor; c.beginPath(); c.ellipse(q.x, q.y, r * f, r * f * .28, 0, 0, 7); c.stroke(); } this._letra('Saia daí!', q.x, this.H * .7, H * .06, '#ffc247'); } });
     itens.sort((a, b) => b.z - a.z).forEach(i => i.f());
     if (this.raios) this._desRaios();
     A.envelhecer(c, this.fundo);
@@ -371,9 +389,9 @@ export class Jogo {
   _desInimigo(e) {
     const c = this.c, s = this.proj(e.x, 0, e.z), p = this.proj(e.x, e.y, e.z), k = e.alt * p.e / 200;
     c.fillStyle = 'rgba(19,32,38,.32)'; c.beginPath(); c.ellipse(s.x, s.y, 52 * k, 11 * k, 0, 0, 7); c.fill();
-    c.save(); if (e.some !== undefined) c.globalAlpha = e.some; c.translate(p.x, p.y); c.scale(k, k); if (e.estado === 'empurrado') { c.translate(0, -90); c.rotate(Math.sin(Math.min(1, e.t / .95) * Math.PI) * (e.vx < 0 ? -.7 : .7)); c.translate(0, 90); } e.tipo === 'boneco' ? A.desenharBoneco(c, e) : A.mostrarInimigo(c, e, this.t); c.restore();
-    if (e.estado === 'preparar') this._letra('!', p.x, p.y - 238 * k, this.H * .09, '#ffc247');
-    if (e.vida < e.max && e.tipo !== 'mestre') { const w = 70 * k, y = p.y - 246 * k; c.fillStyle = A.NANQUIM; c.fillRect(p.x - w / 2 - 2, y - 2, w + 4, 9); c.fillStyle = '#e2583a'; c.fillRect(p.x - w / 2, y, w * Math.max(0, e.vida / e.max), 5); }
+    c.save(); if (e.some !== undefined) c.globalAlpha = e.some; c.translate(p.x, p.y); c.scale(k, k * (1 - .32 * (e.baixo || 0))); if (e.estado === 'empurrado') { c.translate(0, -90); c.rotate(Math.sin(Math.min(1, e.t / .95) * Math.PI) * (e.vx < 0 ? -.7 : .7)); c.translate(0, 90); } e.tipo === 'boneco' ? A.desenharBoneco(c, e) : A.mostrarInimigo(c, e, this.t); c.restore();
+    if (e.tipo === 'rival' ? this.duelo?.ele && !this.duelo.ele.feito : e.estado === 'preparar') this._letra('!', p.x, p.y - 238 * k, this.H * .09, '#ffc247');
+    if (e.vida < e.max && e.tipo !== 'mestre' && e.tipo !== 'rival') { const w = 70 * k, y = p.y - 246 * k; c.fillStyle = A.NANQUIM; c.fillRect(p.x - w / 2 - 2, y - 2, w + 4, 9); c.fillStyle = '#e2583a'; c.fillRect(p.x - w / 2, y, w * Math.max(0, e.vida / e.max), 5); }
   }
   _desCorte(k) {
     const c = this.c, s = this.proj(k.x, k.y, k.z);
@@ -418,11 +436,17 @@ export class Jogo {
     else { const b = Math.sin(p.t * (p.tipo === 'folha' ? 3 : 22) + p.max * 9) * .8 + 1; c.globalAlpha = Math.min(1, k * 3); for (const l of [-1, 1]) A.forma(c, [[s.x, s.y + r * .5], [s.x + l * r * 1.5 * b, s.y - r], [s.x + l * r * 1.1 * b, s.y + r * .7]], p.cor); }
     c.globalAlpha = 1;
   }
-  _desMuro() {
-    const c = this.c, h = 1.02 * this.muro.sobe;
-    for (let i = -3; i <= 3; i++) {
-      const x = i * .95, a = h + ((i * 37 % 5 + 5) % 5 - 2) * .06, p = [[x - .5, 0], [x - .46, a - .1], [x - .1, a], [x + .42, a - .06], [x + .5, 0]].map(([u, v]) => { const s = this.proj(u, Math.max(0, v), 2.2); return [s.x, s.y]; });
-      A.forma(c, p, this.muro.vida > 2 ? '#8a9a94' : '#a08f7c', 9); A.forma(c, [p[2], p[3], p[4], [(p[2][0] + p[4][0]) / 2, p[4][1]]], '#647674');
+  /** Energia que o rival está juntando: avisa qual ataque vem. */
+  _desCargaRival(e, id) {
+    const c = this.c, q = this.proj(e.x - .62, 1.5 * (1 - .32 * (e.baixo || 0)), e.z - .2), r = Math.max(16, q.e * .42), { x, y } = q;
+    if (id === 'fogo') A.bolaFogo(c, x, y, r, this.t); else if (id === 'semente') A.flor(c, x, y, r * .8, this.t * 2.2); else if (id === 'lua') A.crescente(c, x, y, r * 1.5, Math.sin(this.t * 5) * .12);
+    else if (id === 'tufao') A.tufao3d(c, (a, b, h) => [x + a * r, y - (b * .42 + h) * r], Math.max(1.2, r * .04), this.t * 11); else if (id === 'espiral') A.concha(c, x, y, r, this.t * 16, 0, -.55); else A.ondulacao(c, x, y, r, this.t);
+  }
+  _desMuro(cx = 0, cz = 2.2, muro = this.muro) {
+    const c = this.c, h = 1.02 * muro.sobe;
+    for (let i = cz > 3 ? -1 : -3; i <= (cz > 3 ? 1 : 3); i++) {
+      const x = cx + i * .95, a = h + ((i * 37 % 5 + 5) % 5 - 2) * .06, p = [[x - .5, 0], [x - .46, a - .1], [x - .1, a], [x + .42, a - .06], [x + .5, 0]].map(([u, v]) => { const s = this.proj(u, Math.max(0, v), cz); return [s.x, s.y]; });
+      A.forma(c, p, muro.vida > 2 ? '#8a9a94' : '#a08f7c', 9); A.forma(c, [p[2], p[3], p[4], [(p[2][0] + p[4][0]) / 2, p[4][1]]], '#647674');
     }
   }
   _desRaios() {
