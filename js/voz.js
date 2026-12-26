@@ -62,7 +62,7 @@ export class Voz {
       this.rec.on('partialresult', m => this._texto(m.result.partial, false));
       this.rec.on('result', m => this._texto(m.result.text, true));
     }
-    this._reforcar(d, taxa);
+    const rms = this._reforcar(d, taxa); if (this.celular && !this._temSom(rms, d, taxa)) return;
     this.rec.acceptWaveformFloat(d, taxa);
   }
   /** Corta o ronco grave e aproxima o volume de quem fala longe do aparelho ao de quem fala perto. */
@@ -73,7 +73,14 @@ export class Voz {
     const rms = Math.sqrt(s / d.length); this.pico = Math.max(rms, (this.pico || .02) * Math.exp(-d.length / taxa / 2.5));
     const alvo = Math.min(10, Math.max(1, .12 / Math.max(.004, this.pico))), g0 = this.ganho || 1, g1 = this.ganho = alvo < g0 ? alvo : g0 + (alvo - g0) * .35;
     for (let i = 0; i < d.length; i++) { const v = d[i] * (g0 + (g1 - g0) * i / d.length); d[i] = Math.abs(v) > .7 ? Math.sign(v) * (.7 + .3 * Math.tanh((Math.abs(v) - .7) / .3)) : v; }
-    this.nivel = Math.max(this.nivel * .7, Math.min(1, rms * g1 * 7));
+    this.nivel = Math.max(this.nivel * .7, Math.min(1, rms * g1 * 7)); return rms;
+  }
+  /** No celular, o silêncio não é analisado: sobra processador para ler a mão. O começo da fala vem do trecho guardado. */
+  _temSom(rms, d, taxa) {
+    const dur = d.length / taxa; this.fundo = Math.min(rms, (this.fundo ?? rms) * (1 + dur * .25) + 1e-6);
+    if (rms > this.fundo * 1.5 + .0004) this.falaAte = 1.6; else this.falaAte = (this.falaAte || 0) - dur;
+    if (this.falaAte > 0) { for (const g of this.guarda || []) this.rec.acceptWaveformFloat(g, taxa); this.guarda = []; return true; }
+    (this.guarda ||= []).push(d); while (this.guarda.length * dur > .6) this.guarda.shift(); return false;
   }
   /** Parcial: só o nome completo dispara. Final: uma parte do nome vale se foi dita sozinha. */
   _texto(texto, final) {

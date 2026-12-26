@@ -14,7 +14,7 @@ export class Duelo {
   constructor(jogo, rede, ui) { this.j = jogo; this.rede = rede; this.ui = ui; this.zerarPlacar(); this.ativo = false; }
   zerarPlacar() { this.n = 0; this.meus = this.dele = 0; this.quero = this.quer = false; this.acabou = false; }
   get rival() { return this.j.inimigos.find(e => e.tipo === 'rival'); }
-  iniciar() { this.ativo = true; this.ouvido = performance.now(); this.j.duelo = this; this.zerarPlacar(); if (this.rede.dono) this._novaRodada(1); }
+  iniciar() { this.ativo = true; this.ping = null; this.ouvido = performance.now(); this.j.duelo = this; this.zerarPlacar(); if (this.rede.dono) this._novaRodada(1); }
   encerrar() { this.ativo = false; clearTimeout(this.relogio); this.j.duelo = null; }
   _novaRodada(n) { this.rede.enviar({ t: 'rodada', n, h: this.meus, g: this.dele }); this._comecar(n); }
   _comecar(n) {
@@ -36,7 +36,9 @@ export class Duelo {
   /* ----- o que chega ----- */
   receber(m) {
     this.ouvido = performance.now(); const j = this.j;
-    if (m.t === 'e') { if (this.remoto) Object.assign(this.remoto, { x: num(m.x, -1.5, 1.5), b: num(m.b, 0, 1), k: CARGAS.includes(m.k) ? m.k : null, m: num(m.m, 0, 4) }); if (this.rival && !this.encerrada) this.rival.vida = num(m.v, 0, 100); }
+    if (m.t === 'p') this.rede.enviar({ t: 'q', h: m.h });
+    else if (m.t === 'q') this.ping = Math.round(num(performance.now() - m.h, 0, 9999));
+    else if (m.t === 'e') { if (this.remoto) Object.assign(this.remoto, { x: num(m.x, -1.5, 1.5), b: num(m.b, 0, 1), k: CARGAS.includes(m.k) ? m.k : null, m: num(m.m, 0, 4) }); if (this.rival && !this.encerrada) this.rival.vida = num(m.v, 0, 100); }
     else if (m.t === 'a') this._atacado(m);
     else if (m.t === 'r') this._resultado(m);
     else if (m.t === 'rodada' && !this.rede.dono) { this.dele = num(m.h, 0, 9); this.meus = num(m.g, 0, 9); if (m.n === 1) { this.quero = this.quer = this.acabou = false; } this._comecar(num(m.n, 1, 9)); }

@@ -57,9 +57,11 @@ function gesto(ev) {
 }
 const naTela = (x, y) => ({ x: ((x - .5) / .72 + .5) * jogo.W, y: ((y - .5) / .74 + .5) * jogo.H });
 function lerCamera(agora) {
+  rastreador.querDuas = motor.modo === 'selos' || jogo.carga?.id === 'repulsao';
   if (!rastreador.processar(agora)) return;
   const asp = rastreador.video.videoWidth / rastreador.video.videoHeight, u = jogo.H * .115;
   jogo.entrada.maos = rastreador.maos.map(m => { const p = naTela(m.x, m.y), k = u / Math.max(.03, m.tam); return { ...p, sinal: m.sinal, pts: m.pts.map(q => ({ x: p.x + (q.x - m.x) * asp * k, y: p.y + (q.y - m.y) * k, z: q.z })) }; });
+  jogo.entrada.intervalo = rastreador.intervalo / 1000; jogo.entrada.leitura = (jogo.entrada.leitura || 0) + 1;
   const c = rastreador.corpo; jogo.entrada.lado = c ? Math.sign(c.lado) * Math.max(0, Math.abs(c.lado) - .08) * 1.9 : 0; jogo.entrada.baixo = c ? Math.max(0, c.baixo - .15) * 1.6 : 0;
   for (const ev of motor.atualizar(rastreador.maos, agora)) gesto(ev);
 }
@@ -132,7 +134,7 @@ $('#convidar').onclick = async () => {
 const convite = limparCodigo(new URLSearchParams(location.search).get('sala')); if (convite.length === 6) $('#codigo').value = convite;
 const aposEntrada = () => convite.length === 6 && !rede.usouConvite ? (rede.usouConvite = true, irOnline()) : mostrar('modos');
 setInterval(() => { if (duelo.ativo && performance.now() - duelo.ouvido > 15000 && !document.hidden) { sairDuelo(); irOnline(); erroSala('Seu rival saiu ou perdeu a conexão.'); } }, 1000);
-setInterval(() => { if (duelo.ativo) rede.enviar({ t: 'vivo' }); }, 1000);
+setInterval(() => { if (duelo.ativo) rede.enviar({ t: 'p', h: performance.now() }); }, 1000);
 
 const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? jogo.selecionarArma(+id[4]) : jogo.tecnica(id); },
   s => { estadoVoz = s; por($('#voz'), { carregando: 'Voz: carregando (32 MB na primeira vez)…', ouvindo: 'Voz: pode falar', navegador: 'Voz: ouvindo pelo navegador', negada: 'Voz: microfone bloqueado. ' + DICA_VOZ, semMicrofone: 'Voz: nenhum microfone encontrado. ' + DICA_VOZ, indisponivel: 'Voz indisponível. ' + DICA_VOZ }[s]); $('#voz').classList.toggle('ruim', !['ouvindo', 'navegador', 'carregando'].includes(s)); },
@@ -140,7 +142,7 @@ const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? j
 
 $('#comCamera').onclick = async () => {
   som.iniciar(); const b = $('#comCamera'), st = $('#estado'); b.disabled = true; st.className = '';
-  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
+  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s, toque); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
   catch (e) {
     console.error(e); rastreador?.stream?.getTracks().forEach(t => t.stop()); rastreador = null; st.className = 'erro';
     st.textContent = { NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.';
@@ -153,11 +155,25 @@ $('#pular').onclick = () => { jogo.passo++; jogo.feitos.clear(); }; $('#continua
 for (const b of document.querySelectorAll('.sair')) b.onclick = () => { if (duelo.ativo) sairDuelo(); jogo.zerar(); som.tensao = 0; mostrar('modos'); };
 
 document.fonts.load('40px "Yuji Boku"', 'Aãç炎岩雷陽月鶴蛾戦嵐波渦').catch(() => {}); document.fonts.load('40px "Yuji Syuku"', 'Aãç').catch(() => {});
+/* Qualidade automática: se os quadros demoram, desenha menor e com menos efeitos. */
+let ritmo = 16, lentoPor = 0;
+const usarLeve = n => { jogo.leve = n; jogo.ajustar(); try { localStorage.setItem('kagehara-leve', n); } catch { /* sem armazenamento */ } };
+try { const n = +localStorage.getItem('kagehara-leve'); if (n === 1 || n === 2) usarLeve(n); } catch { /* sem armazenamento */ }
+function vigiar(dt) {
+  if (dt > .5 || document.hidden) return; ritmo += (dt * 1000 - ritmo) * .05;
+  if (!jogo.ativo() || (jogo.leve || 0) > 1) { lentoPor = 0; return; }
+  lentoPor = ritmo > 30 ? lentoPor + dt : 0; if (lentoPor > 3) { lentoPor = 0; ritmo = 20; usarLeve((jogo.leve || 0) + 1); }
+}
+setInterval(() => { // ajuda a saber se a lentidão é do aparelho, da leitura da mão ou da internet
+  if ($('#hud').hidden || !(toque || camera || duelo.ativo)) return;
+  por($('#medidor'), `Tela ${Math.round(1000 / ritmo)}/s` + (camera ? ` · Mão ${Math.round(1000 / rastreador.intervalo)}/s` : '') + (duelo.ativo ? ` · Rede ${duelo.ping ?? '…'} ms` : ''));
+}, 1000);
 let ult = performance.now();
 function quadro(agora) {
-  const dt = (agora - ult) / 1000; ult = agora;
+  const dt = (agora - ult) / 1000; ult = agora; vigiar(dt);
   try { if (camera) lerCamera(agora); else lerMouse(); } catch (e) { console.error(e); }
-  if (jogo.modo !== 'pausa') jogo.atualizar(dt); jogo.desenhar(); if (!$('#hud').hidden) hud();
+  if (jogo.modo !== 'pausa') for (let r = Math.min(dt, .25); r > 0; r -= .05) jogo.atualizar(Math.min(r, .05)); // sem câmera lenta em aparelho fraco
+  jogo.desenhar(); if (!$('#hud').hidden) hud();
   requestAnimationFrame(quadro);
 }
 if (toque) $('#comMouse').textContent = 'Jogar com toques na tela';

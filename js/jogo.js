@@ -49,7 +49,7 @@ export class Jogo {
     this.ajustar(); addEventListener('resize', () => this.ajustar()); this.zerar();
   }
   ajustar() {
-    const k = Math.min(1, (this.entrada.camera ? 1120 : 1600) / innerWidth); this.W = this.tela.width = Math.max(320, Math.round(innerWidth * k)); this.H = this.tela.height = Math.max(240, Math.round(innerHeight * k));
+    const k = Math.min(1, (this.entrada.camera ? 1120 : 1600) / innerWidth) * [1, .8, .62][this.leve || 0]; this.W = this.tela.width = Math.max(320, Math.round(innerWidth * k)); this.H = this.tela.height = Math.max(240, Math.round(innerHeight * k));
     this.hor = this.H * .47; this.f = this.H * .92; this.fundo = A.criarFundo(this.W, this.H, this.hor);
   }
   zerar() {
@@ -279,7 +279,10 @@ export class Jogo {
     const ms = this.entrada.maos; if (!ms.length) { this.mira.vel *= .8; return; }
     // Com duas mãos, siga a que estiver mais próxima da mira atual.
     const m = ms.reduce((a, b) => Math.hypot(a.x - this.mira.x, a.y - this.mira.y) <= Math.hypot(b.x - this.mira.x, b.y - this.mira.y) ? a : b);
-    const k = this.entrada.camera ? Math.min(1, dt * 16) : 1, dx = (m.x - this.mira.x) * k, dy = (m.y - this.mira.y) * k;
+    // Leituras espaçadas (celular lento): a mira desliza até a mão, adiantando um pouco o movimento, em vez de saltar.
+    const T = this.entrada.camera ? this.entrada.intervalo || .06 : 0, q = this._alvoMao ||= { x: m.x, y: m.y, vx: 0, vy: 0, n: -1 };
+    if (T && q.n !== this.entrada.leitura) { const novo = q.n >= 0 && Math.hypot(m.x - q.x, m.y - q.y) < this.H * .6; q.vx = novo ? (m.x - q.x) / T : 0; q.vy = novo ? (m.y - q.y) / T : 0; q.x = m.x; q.y = m.y; q.n = this.entrada.leitura; }
+    const f = T > .075 ? Math.min(.09, T * .4) : 0, k = T ? Math.min(1, dt * lim(1.9 / T, 7, 16)) : 1, dx = (m.x + (f && q.vx * f) - this.mira.x) * k, dy = (m.y + (f && q.vy * f) - this.mira.y) * k;
     this.mira.x += dx; this.mira.y += dy; this.mira.vel = this.mira.vel * .6 + Math.hypot(dx, dy) / Math.max(dt, .001) / this.H * .4;
   }
   /** Bola de Fogo: cresce na mira por um instante e parte sozinha para o inimigo. */
@@ -355,7 +358,7 @@ export class Jogo {
   _fx(dt) {
     if (this.fx.length < 90 && R() < dt * 5) this.fx.push({ tipo: 'folha', x: this.cam.x + (R() - .5) * 14, y: 4 + R() * 2, z: 3 + R() * 12, vx: -.8 - R(), vy: -.7 - R() * .5, vz: 0, t: 0, max: 6, r: .07, cor: '#d94b33' });
     for (const p of this.fx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.cresce) p.r += p.cresce * dt * .3; if (p.tipo === 'mariposa') p.vx += Math.sin(p.t * 9 + p.max * 9) * dt * 9; }
-    this.fx = this.fx.filter(p => p.t < p.max && p.z > .4 && p.y > -.3); if (this.fx.length > 420) this.fx.splice(0, this.fx.length - 420);
+    this.fx = this.fx.filter(p => p.t < p.max && p.z > .4 && p.y > -.3); const max = [420, 170, 90][this.leve || 0]; if (this.fx.length > max) this.fx.splice(0, this.fx.length - max);
   }
 
   /* ----- desenho ----- */
@@ -364,7 +367,7 @@ export class Jogo {
     const tr = this.calmo ? 0 : this.tremor * this.tremor * H * .02; c.translate((R() - .5) * tr, (R() - .5) * tr);
     if (!this.calmo) A.respirar(this.t);
     A.desenharFundo(c, this.fundo, W, H, this.hor, this.cam.x, (x, y, z) => this.proj(x, y, z));
-    const itens = [...A.OBJETOS.map(o => ({ z: o.z, f: () => { const p = this.proj(o.x, 0, o.z); if (p.x > -W * .5 && p.x < W * 1.5) A.desenharObjeto(c, o, p); } })),
+    const itens = [...(this.leve > 1 ? A.OBJETOS.filter(o => o.z < 24) : A.OBJETOS).map(o => ({ z: o.z, f: () => { const p = this.proj(o.x, 0, o.z); if (p.x > -W * .5 && p.x < W * 1.5) A.desenharObjeto(c, o, p); } })),
       ...this.inimigos.map(e => ({ z: e.z, f: () => this._desInimigo(e) })), ...this.tiros.map(p => ({ z: p.z, f: () => this._desTiro(p) })), ...this.fx.map(p => ({ z: p.z, f: () => this._desFx(p) }))];
     const o = this.onda360; if (o) itens.push({ z: o.r * .75, f: () => A.ondaCeleste(c, (a, y, r) => { const q = this.proj(o.x + Math.cos(a) * r, y, Math.max(.45, Math.sin(a) * r)); return [q.x, q.y]; }, o.r, this.t, lim(1.25 - o.t / .9, 0, 1)) });
     for (const k of this.cortes) itens.push({ z: k.z - .6, f: () => this._desCorte(k) });
@@ -377,7 +380,7 @@ export class Jogo {
     if (D?.marca) itens.push({ z: 2.4, f: () => { const q = this.proj(D.marca.x, 0, 2.4), r = q.e * .8, k = D.marca.t / .75; c.lineWidth = 6; for (const [f, cor] of [[1, A.NANQUIM], [.94, '#ffc247'], [k, '#fff0b8']]) { c.strokeStyle = cor; c.beginPath(); c.ellipse(q.x, q.y, r * f, r * f * .28, 0, 0, 7); c.stroke(); } this._letra('Saia daí!', q.x, this.H * .7, H * .06, '#ffc247'); } });
     itens.sort((a, b) => b.z - a.z).forEach(i => i.f());
     if (this.raios) this._desRaios();
-    A.envelhecer(c, this.fundo);
+    if (!(this.leve > 1)) A.envelhecer(c, this.fundo);
     if ((this.carga || this.sopro) && !this.calmo) this._linhas(this.carga ? .3 : .5);
     if (this.ativo() || this.modo === 'pausa') this._desMaos();
     if (this.dor > 0) { const g = c.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(178,40,28,0)'); g.addColorStop(1, `rgba(178,40,28,${this.dor * .75})`); c.fillStyle = g; c.fillRect(0, 0, W, H); }
@@ -461,7 +464,7 @@ export class Jogo {
     const c = this.c, ms = this.entrada.maos, uma = ms.length === 1, m = this.mira;
     if (uma && !this.carga) { const e = this.alvoEm(m.x, m.y); if (e) { const p = this.proj(e.x, e.y + e.alt * .55, e.z), r = Math.max(22, p.e * e.alt * .42); c.strokeStyle = '#ffc247'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(p.x, p.y, r, i * 1.571 + .3 + this.t, i * 1.571 + 1.15 + this.t); c.stroke(); } } }
     for (const h of ms) {
-      const u = this.H * .115; if (this.mostrarMaos) A.desenharMao(c, h.pts, u); else this._desMira(h.x, h.y, !uma, uma && this.entrada.camera && h.sinal === 'punho');
+      const u = this.H * .115; if (this.mostrarMaos) A.desenharMao(c, h.pts, u); else this._desMira(uma ? m.x : h.x, uma ? m.y : h.y, !uma, uma && this.entrada.camera && h.sinal === 'punho');
       if (this.mostrarMaos && uma && !this.carga && h.sinal === 'punho' && this.recarga <= 0) A.desenharArma(c, this.arma, h.x, h.y - u * .7, u * 1.9, .35);
     }
     if (this.sopro) { const k = Math.min(1, this.sopro.t / .6); A.bolaFogo(c, lim(m.x, this.W * .12, this.W * .88), lim(m.y, this.H * .3, this.H * .7), this.H * .36 * k * k + 4, this.t); }
