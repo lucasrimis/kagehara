@@ -1,5 +1,6 @@
 // Regras do combate e desenho da cena em primeira pessoa.
 import * as A from './arte.js';
+import { t } from './idioma.js';
 import { ATAQUES, LONGE } from './duelo.js';
 const R = Math.random, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const ARMAS = [{ nome: 'Kunai', sinal: 'um' }, { nome: 'Shuriken', sinal: 'lamina' }, { nome: 'Papel bomba', sinal: 'tres' }];
@@ -62,7 +63,7 @@ export class Jogo {
   }
   proximaOnda() {
     this.onda++; this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = this.onda >= 3 ? 2 : 1; this.som.tocar('onda');
-    this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : `Onda ${this.onda}`, this.onda === ONDAS.length ? '蛾' : '戦', '#b23b2a');
+    this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : t('Onda {0}', this.onda), this.onda === ONDAS.length ? '蛾' : '戦', '#b23b2a');
   }
   criar(tipo, x = (R() - .5) * 5, z = 36) {
     const T = TIPOS[tipo], e = { ...T, tipo, x, z, y: 0, max: T.vida, id: this.id++, fase: R() * 6, estado: tipo === 'boneco' ? 'parado' : 'correr', t: 0, flash: 0, faixaX: (R() - .5) * 2.2, zig: R() * 6, alvoZ: tipo === 'atirador' ? 11 + R() * 5 : tipo === 'mestre' ? 13 : 2.7, golpes: 0 };
@@ -158,8 +159,8 @@ export class Jogo {
   /** Entre as rodadas do duelo ninguém ataca. */
   pode() { return this.ativo() && this.trava <= 0; }
   depois(t, f) { this.atrasos.push({ t, f }); }
-  anunciar(nome, kanji, cor) { this.faixa = { nome, kanji, cor, t: 0 }; }
-  texto(s, x, y, cor, tam = .035) { this.textos.push({ s, x, y, cor, t: 0, tam }); }
+  anunciar(nome, kanji, cor) { this.faixa = { nome: t(nome), kanji, cor, t: 0 }; }
+  texto(s, x, y, cor, tam = .035) { this.textos.push({ s: t(s), x, y, cor, t: 0, tam }); }
   /* ----- dano ----- */
   ferir(e, d, tec = false) {
     if (!this.inimigos.includes(e)) return;
@@ -377,7 +378,7 @@ export class Jogo {
     if (rv && D.remoto.m > 0) itens.push({ z: rv.z - 1, f: () => this._desMuro(rv.x, rv.z - 1, { vida: D.remoto.m, sobe: 1 }) });
     if (rv && D.remoto.k) itens.push({ z: rv.z - .2, f: () => this._desCargaRival(rv, D.remoto.k) });
     if (rv && D.ele && !D.ele.feito) itens.push({ z: rv.z - .3, f: () => this._desCargaRival(rv, 'espiral') });
-    if (D?.marca) itens.push({ z: 2.4, f: () => { const q = this.proj(D.marca.x, 0, 2.4), r = q.e * .8, k = D.marca.t / .75; c.lineWidth = 6; for (const [f, cor] of [[1, A.NANQUIM], [.94, '#ffc247'], [k, '#fff0b8']]) { c.strokeStyle = cor; c.beginPath(); c.ellipse(q.x, q.y, r * f, r * f * .28, 0, 0, 7); c.stroke(); } this._letra('Saia daí!', q.x, this.H * .7, H * .06, '#ffc247'); } });
+    if (D?.marca) itens.push({ z: 2.4, f: () => { const q = this.proj(D.marca.x, 0, 2.4), r = q.e * .8, k = D.marca.t / .75; c.lineWidth = 6; for (const [f, cor] of [[1, A.NANQUIM], [.94, '#ffc247'], [k, '#fff0b8']]) { c.strokeStyle = cor; c.beginPath(); c.ellipse(q.x, q.y, r * f, r * f * .28, 0, 0, 7); c.stroke(); } this._letra(t('Saia daí!'), q.x, this.H * .7, H * .06, '#ffc247'); } });
     itens.sort((a, b) => b.z - a.z).forEach(i => i.f());
     if (this.raios) this._desRaios();
     if (!(this.leve > 1)) A.envelhecer(c, this.fundo);
@@ -473,7 +474,7 @@ export class Jogo {
       if (this.carga.id === 'repulsao') { for (const h of ms) A.ondulacao(c, h.x, h.y, this.H * .11 * k, this.t); }
       else if (this.carga.id === 'espiral') A.concha(c, x, y, r * 1.15, this.t * 16, lim((this.W / 2 - x) / this.W, -.5, .5), -.55);
       else if (this.carga.id === 'semente') A.flor(c, x, y, r, this.t * 2.2, k); else if (this.carga.id === 'tufao') A.tufao3d(c, (a, b, h) => [x + (a - b * .12) * r * 1.35, y - (b * .42 + a * .16 + h) * r * 1.35], Math.max(1.5, r * .04), this.t * 11); else A.crescente(c, x, y - this.H * .05, r * 2.1, Math.sin(this.t * 5) * .12);
-      if (k === 1) this._letra(this.entrada.camera ? (this.carga.id === 'repulsao' ? 'Mostre as duas palmas!' : this.carga.id === 'espiral' ? (this.aoAlcance() ? 'Empurre a palma!' : 'Espere chegar perto') : 'Feche e abra a mão!') : this.carga.id === 'espiral' && !this.aoAlcance() ? 'Espere chegar perto' : 'Clique para soltar', x, Math.min(this.H * .93, y + this.H * .27), this.H * .034, '#fff0b8');
+      if (k === 1) this._letra(t(this.entrada.camera ? (this.carga.id === 'repulsao' ? 'Mostre as duas palmas!' : this.carga.id === 'espiral' ? (this.aoAlcance() ? 'Empurre a palma!' : 'Espere chegar perto') : 'Feche e abra a mão!') : this.carga.id === 'espiral' && !this.aoAlcance() ? 'Espere chegar perto' : this.entrada.toque ? 'Toque para soltar' : 'Clique para soltar'), x, Math.min(this.H * .93, y + this.H * .27), this.H * .034, '#fff0b8');
     }
   }
   _desMira(x, y, selos, pronta) { // pronta: mão fechada, é só abrir

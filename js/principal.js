@@ -6,6 +6,8 @@ import { Voz } from './voz.js';
 import { Som } from './som.js';
 import { Rede, explicar, limparCodigo } from './rede.js';
 import { Duelo } from './duelo.js';
+import { t, idioma, local, traduzirPagina, trocarIdioma } from './idioma.js';
+traduzirPagina();
 const $ = s => document.querySelector(s), som = new Som(), motor = new MotorGestos();
 const telas = ['inicio', 'modos', 'online', 'pausa', 'fim'];
 const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('#hud').hidden = !!id && id !== 'pausa'; if (id) $('#' + id).querySelector('button')?.focus(); };
@@ -13,12 +15,13 @@ const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('
 const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
 const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', muralha: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
 const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', muralha: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
-const DICA_VOZ = toque ? 'Toque no nome do poder' : 'Use as teclas 1, 4, 5, 6, 7, 8 e 9';
+const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas 1, 4, 5, 6, 7, 8 e 9');
+for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('aria-pressed', b.dataset.l === idioma); b.onclick = () => trocarIdioma(b.dataset.l); }
 const jogo = new Jogo($('#tela'), som, {
   fim(venceu, j) {
-    $('#fim h2').textContent = venceu ? 'O vale está salvo' : 'Você caiu';
-    $('#fim p').textContent = venceu ? 'O Mestre Mariposa foi derrotado.' : `O Clã Mariposa venceu na onda ${j.onda}.`;
-    $('#fim dl').innerHTML = `<div><dt>Pontos</dt><dd>${j.pontos.toLocaleString('pt-BR')}</dd></div><div><dt>Maior combo</dt><dd>${j.maxCombo}</dd></div>`;
+    $('#fim h2').textContent = t(venceu ? 'O vale está salvo' : 'Você caiu');
+    $('#fim p').textContent = venceu ? t('O Mestre Mariposa foi derrotado.') : t('O Clã Mariposa venceu na onda {0}.', j.onda);
+    $('#fim dl').innerHTML = `<div><dt>${t('Pontos')}</dt><dd>${j.pontos.toLocaleString(local)}</dd></div><div><dt>${t('Maior combo')}</dt><dd>${j.maxCombo}</dd></div>`;
     setTimeout(() => mostrar('fim'), 900);
   },
 });
@@ -26,22 +29,22 @@ let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeig
 
 /* HUD */
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
-$('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${a.nome}</b><small data-cam="${i + 1} ${i ? 'dedos' : 'dedo'}" data-tec="tecla ${'QWE'[i]}"></small></li>`).join('');
-$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${T.nome}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${T.fala || T.nome.toLowerCase()}</q> ${T.mais || ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${NOMES_SELO[s]}" title="${NOMES_SELO[s]}">`).join('')}</span><span class="como tec">tecla ${i + 1}</span></li>`).join('');
+$('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small></li>`).join('');
+$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${idioma === 'de' ? t(T.nome) : t(T.nome).toLowerCase()}</q> ${T.mais ? t(T.mais) : ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('')}</span><span class="como tec">${t('tecla')} ${i + 1}</span></li>`).join('');
 const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
 const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
 function hud() {
   el.vida.style.clipPath = `inset(0 ${100 - jogo.vida}% 0 0)`; el.ki.style.clipPath = `inset(0 ${100 - jogo.ki}% 0 0)`;
-  por(el.onda, duelo.ativo ? `Rodada ${duelo.n} · ${duelo.meus} a ${duelo.dele}` : jogo.modo === 'treino' ? 'Treino' : `Onda ${jogo.onda} de 5`); por(el.pontos, jogo.pontos.toLocaleString('pt-BR')); por(el.combo, jogo.combo > 1 ? `${jogo.combo} acertos` : '');
-  el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `Papel bomba ×${jogo.bombas}`);
+  por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : t('Onda {0} de 5', jogo.onda)); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
+  el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
   for (const li of el.tecs) {
     const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < TECNICAS[id].custo);
     if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } li.querySelectorAll('img').forEach((im, i) => im.classList.toggle('feito', i < n)); }
   }
-  const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa'); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
+  const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), t(ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa')); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
   el.treino.hidden = jogo.modo !== 'treino';
-  if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${toque && !camera ? NOMES_TOQUE[p[0]] : p[1]}` : 'Treino completo'); por($('#treino p'), p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.'); $('#pular').hidden = !p; }
-  let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = 'Conexão instável: esperando o rival…'; else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = 'Mostre suas mãos para a câmera'; else if (!rastreador.corpo) a = 'Afaste-se um pouco: preciso ver seu rosto e ombros'; else if (motor.modo === 'selos') a = motor.sequencia.length ? 'Selos: ' + motor.sequencia.map(s => NOMES_SELO[s]).join(' › ') : 'Duas mãos: modo selos'; }
+  if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${t(toque && !camera ? NOMES_TOQUE[p[0]] : p[1])}` : t('Treino completo')); por($('#treino p'), t(p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.')); $('#pular').hidden = !p; }
+  let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = t('Conexão instável: esperando o rival…'); else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = t('Mostre suas mãos para a câmera'); else if (!rastreador.corpo) a = t('Afaste-se um pouco: preciso ver seu rosto e ombros'); else if (motor.modo === 'selos') a = motor.sequencia.length ? t('Selos: ') + motor.sequencia.map(s => t(NOMES_SELO[s])).join(' › ') : t('Duas mãos: modo selos'); }
   por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
 }
 
@@ -75,7 +78,7 @@ $('#tela').addEventListener('pointerdown', e => { if (!camera) { mouse.x = e.cli
 addEventListener('keydown', e => {
   if (e.target.closest?.('input')) return;
   const k = e.key.toLowerCase(); if (e.repeat) return; teclas.add(k);
-  if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)');
+  if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), t(som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)'));
   if (k === 'h') jogo.mostrarMaos = !jogo.mostrarMaos;
   if (k === 'c' && rastreador) rastreador.calibrar(); if (!jogo.ativo()) return;
   if ('qwe'.includes(k)) jogo.selecionarArma('qwe'.indexOf(k)); if (k >= '1' && k <= '9') jogo.tecnica(Object.keys(TECNICAS)[k - 1]);
@@ -107,11 +110,11 @@ const rede = new Rede({
 });
 const duelo = new Duelo(jogo, rede, {
   rodada() { $('#deNovo').disabled = false; mostrar(null); },
-  aviso: t => por($('#fim p'), t),
-  fim(venci) { $('#fim h2').textContent = venci ? 'Você venceu o duelo' : 'Seu rival venceu'; $('#fim p').textContent = duelo.quer ? 'Seu rival quer revanche!' : 'Quer tentar de novo?'; $('#deNovo').textContent = 'Revanche'; $('#fim dl').innerHTML = `<div><dt>Rodadas</dt><dd>${duelo.meus} a ${duelo.dele}</dd></div>`; mostrar('fim'); },
+  aviso: s => por($('#fim p'), t(s)),
+  fim(venci) { $('#fim h2').textContent = t(venci ? 'Você venceu o duelo' : 'Seu rival venceu'); $('#fim p').textContent = t(duelo.quer ? 'Seu rival quer revanche!' : 'Quer tentar de novo?'); $('#deNovo').textContent = t('Revanche'); $('#fim dl').innerHTML = `<div><dt>${t('Rodadas')}</dt><dd>${t('{0} a {1}', duelo.meus, duelo.dele)}</dd></div>`; mostrar('fim'); },
 });
-const erroSala = t => { const s = $('#estadoSala'); s.className = 'erro'; s.textContent = t; }, avisoSala = t => { const s = $('#estadoSala'); s.className = ''; s.textContent = t; };
-function sairDuelo() { duelo.encerrar(); rede.fechar(); jogo.zerar(); som.tensao = 0; $('#deNovo').textContent = 'Lutar de novo'; $('#deNovo').disabled = false; }
+const erroSala = x => { const s = $('#estadoSala'); s.className = 'erro'; s.textContent = t(x); }, avisoSala = x => { const s = $('#estadoSala'); s.className = ''; s.textContent = x && t(x); };
+function sairDuelo() { duelo.encerrar(); rede.fechar(); jogo.zerar(); som.tensao = 0; $('#deNovo').textContent = t('Lutar de novo'); $('#deNovo').disabled = false; }
 function irOnline() { $('#escolha').hidden = false; $('#sala').hidden = true; avisoSala(''); mostrar('online'); }
 const linkSala = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('sala', $('#codigoSala').textContent); return u.href; };
 $('#irOnline').onclick = irOnline; $('#voltarOnline').onclick = () => { rede.fechar(); mostrar('modos'); };
@@ -127,7 +130,7 @@ $('#entrarSala').onsubmit = async ev => {
   try { await rede.entrar(cod); } catch (e) { if (e.message === 'cancelado') return; console.warn(e); $('#escolha').hidden = false; erroSala(explicar(e)); }
 };
 $('#convidar').onclick = async () => {
-  const url = linkSala(), text = `Duelo no Kagehara! Código da sala: ${$('#codigoSala').textContent}`;
+  const url = linkSala(), text = t('Duelo no Kagehara! Código da sala: {0}', $('#codigoSala').textContent);
   try { if (toque && navigator.share) await navigator.share({ title: 'Kagehara', text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); avisoSala('Convite copiado. Cole em uma mensagem para o seu amigo.'); } }
   catch (e) { if (e.name !== 'AbortError') avisoSala('Não consegui copiar. Passe as 6 letras para o seu amigo.'); }
 };
@@ -137,15 +140,15 @@ setInterval(() => { if (duelo.ativo && performance.now() - duelo.ouvido > 15000 
 setInterval(() => { if (duelo.ativo) rede.enviar({ t: 'p', h: performance.now() }); }, 1000);
 
 const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? jogo.selecionarArma(+id[4]) : jogo.tecnica(id); },
-  s => { estadoVoz = s; por($('#voz'), { carregando: 'Voz: carregando (32 MB na primeira vez)…', ouvindo: 'Voz: pode falar', navegador: 'Voz: ouvindo pelo navegador', negada: 'Voz: microfone bloqueado. ' + DICA_VOZ, semMicrofone: 'Voz: nenhum microfone encontrado. ' + DICA_VOZ, indisponivel: 'Voz indisponível. ' + DICA_VOZ }[s]); $('#voz').classList.toggle('ruim', !['ouvindo', 'navegador', 'carregando'].includes(s)); },
-  t => { por($('#ouvi'), `Ouvi: “${t}”`); clearTimeout(ouviT); ouviT = setTimeout(() => por($('#ouvi'), ''), 4000); });
+  s => { estadoVoz = s; por($('#voz'), { carregando: t('Voz: carregando ({0} MB na primeira vez)…', { pt: 32, en: 41, de: 46 }[idioma]), ouvindo: t('Voz: pode falar'), navegador: t('Voz: ouvindo pelo navegador'), negada: t('Voz: microfone bloqueado. ') + DICA_VOZ, semMicrofone: t('Voz: nenhum microfone encontrado. ') + DICA_VOZ, indisponivel: t('Voz indisponível. ') + DICA_VOZ }[s]); $('#voz').classList.toggle('ruim', !['ouvindo', 'navegador', 'carregando'].includes(s)); },
+  x => { por($('#ouvi'), t('Ouvi: “{0}”', x)); clearTimeout(ouviT); ouviT = setTimeout(() => por($('#ouvi'), ''), 4000); });
 
 $('#comCamera').onclick = async () => {
   som.iniciar(); const b = $('#comCamera'), st = $('#estado'); b.disabled = true; st.className = '';
-  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = s, toque); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
+  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = t(s), toque); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
   catch (e) {
     console.error(e); rastreador?.stream?.getTracks().forEach(t => t.stop()); rastreador = null; st.className = 'erro';
-    st.textContent = { NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.';
+    st.textContent = t({ NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.');
   }
   b.disabled = false;
 };
@@ -166,7 +169,7 @@ function vigiar(dt) {
 }
 setInterval(() => { // ajuda a saber se a lentidão é do aparelho, da leitura da mão ou da internet
   if ($('#hud').hidden || !(toque || camera || duelo.ativo)) return;
-  por($('#medidor'), `Tela ${Math.round(1000 / ritmo)}/s` + (camera ? ` · Mão ${Math.round(1000 / rastreador.intervalo)}/s` : '') + (duelo.ativo ? ` · Rede ${duelo.ping ?? '…'} ms` : ''));
+  por($('#medidor'), t('Tela {0}/s', Math.round(1000 / ritmo)) + (camera ? ' · ' + t('Mão {0}/s', Math.round(1000 / rastreador.intervalo)) : '') + (duelo.ativo ? ' · ' + t('Rede {0} ms', duelo.ping ?? '…') : ''));
 }, 1000);
 let ult = performance.now();
 function quadro(agora) {
@@ -176,6 +179,6 @@ function quadro(agora) {
   jogo.desenhar(); if (!$('#hud').hidden) hud();
   requestAnimationFrame(quadro);
 }
-if (toque) $('#comMouse').textContent = 'Jogar com toques na tela';
+jogo.entrada.toque = toque; if (toque) $('#comMouse').textContent = t('Jogar com toques na tela');
 mostrar('inicio'); requestAnimationFrame(quadro); prepararCla();
 window.kagehara = { get rastreador() { return rastreador; }, jogo, motor, voz, gesto, rede, duelo };

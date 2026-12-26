@@ -1,4 +1,5 @@
 // Sala do duelo: conexão direta entre os dois aparelhos (WebRTC). O PeerJS só apresenta um ao outro.
+import { t } from './idioma.js';
 const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', SRI = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
 // Caminho reserva (TURN) para redes em que a ligação direta não fecha, como algumas de 4G.
 const RESERVA = 'https://morada-da-colina.pages.dev/mdc-turn/';
@@ -7,7 +8,7 @@ const PREFIXO = 'kagehara-duelo-1-', LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // sem 
 export const limparCodigo = s => (s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
 const sortear = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), n => LETRAS[n % LETRAS.length]).join('');
 const MOTIVOS = { 'peer-unavailable': 'Sala não encontrada. Confira o código com quem criou.', 'browser-incompatible': 'Este navegador não permite o duelo online.', cheia: 'Essa sala já tem dois jogadores.', tempo: 'A conexão demorou demais. Tente de novo ou troque de rede.' };
-export const explicar = e => MOTIVOS[e?.type || e?.message] || 'Não consegui conectar. Verifique a internet e tente de novo.';
+export const explicar = e => t(MOTIVOS[e?.type || e?.message] || 'Não consegui conectar. Verifique a internet e tente de novo.');
 
 async function carregar() {
   if (!window.Peer) await new Promise((ok, erro) => { const s = document.createElement('script'); s.src = PEERJS; s.integrity = SRI; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { s.remove(); erro(new Error('rede')); }; document.head.append(s); });

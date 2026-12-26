@@ -37,6 +37,7 @@ body.camera small::after { content: attr(data-cam); } body:not(.camera) small::a
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 #medidor { font-variant-numeric: tabular-nums; } .toque:not(.camera) #canto { bottom: 74px; }
+#idiomas { display: flex; gap: 4px 20px; flex-wrap: wrap; } #idiomas button { min-width: 0; min-height: 40px; padding: 8px 2px; background: none; color: #4d453d; border-bottom: 3px solid transparent; } #idiomas button[aria-pressed=true] { color: var(--nanquim); border-color: var(--carmim); } #idiomas button:hover { transform: none; color: var(--carmim); }
 /* Sala do duelo */
 #escolha, #sala { display: grid; gap: 14px; justify-items: start; } #entrarSala { display: grid; gap: 6px; margin-top: 6px; } #entrarSala div { display: flex; gap: 8px; } #entrarSala button { min-width: 0; }
 #codigo, #codigoSala { font: 700 30px/1.2 "Zen Kaku Gothic New", "Segoe UI", sans-serif; letter-spacing: .22em; color: var(--nanquim); } #codigo { width: 214px; padding: 8px 12px; background: #fff8e8; border: 3px solid var(--nanquim); border-radius: 0; text-transform: uppercase; } #codigo::placeholder { color: #9a8f7c; } #codigo:focus-visible { outline: 3px solid var(--carmim); outline-offset: 2px; }

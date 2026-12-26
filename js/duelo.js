@@ -1,4 +1,5 @@
 // Duelo 1 contra 1. Quem é atacado decide se foi atingido: assim, o desvio que você vê é o desvio que vale.
+import { t } from './idioma.js';
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, a, b) => lim(Number.isFinite(+v) ? +v : 0, a, b), R = Math.random;
 export const LONGE = 11, ESPELHO = 1.5, VITORIAS = 2;
 /** Dano, velocidade e largura de cada ataque recebido. alto: dá para passar por baixo. */
@@ -19,7 +20,7 @@ export class Duelo {
   _novaRodada(n) { this.rede.enviar({ t: 'rodada', n, h: this.meus, g: this.dele }); this._comecar(n); }
   _comecar(n) {
     const j = this.j; this.n = n; this.encerrada = false; this.eu = this.ele = null; this.afasta = 0; this.marca = null; this.esqT = 0; this.golpeT = 0; this.remoto = { x: 0, b: 0, k: null, m: 0 }; this.envT = 0;
-    j.comecar('duelo'); j.trava = 3; j.criar('rival', 0, LONGE); this.ui.rodada(); j.anunciar(`Rodada ${n}`, '戦', '#b23b2a'); j.som.tocar('onda');
+    j.comecar('duelo'); j.trava = 3; j.criar('rival', 0, LONGE); this.ui.rodada(); j.anunciar(t('Rodada {0}', n), '戦', '#b23b2a'); j.som.tocar('onda');
   }
 
   /* ----- o que eu faço ----- */

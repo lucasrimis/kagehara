@@ -1,28 +1,53 @@
 // Comandos de voz. Principal: Vosk, que roda neste computador. Reserva: Web Speech API do navegador.
+import { idioma, local } from './idioma.js';
 const VOSK = 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js';
-const MODELO = 'https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-pt-0.3.tar.gz';
-// Palavras comuns: sem elas, qualquer conversa seria forçada a virar o nome de uma técnica.
-const COMUNS = 'chácara espero esperar esperando espiar a o e é de da do das dos em na no nas nos um uma que não sim eu você ele ela nós eles meu minha seu sua isso isto esse essa aqui ali lá agora hoje ontem amanhã já vou vai vamos foi ser está estou tem tenho ter fazer faz quero quer pode posso para pra por com sem mais menos muito pouco bem bom boa mal mas ou se como quando onde porque quem qual tudo nada todo toda gente casa dia noite hora tempo mãe pai irmão amigo olha vem sai pega deixa espera calma caramba nossa então assim também só até depois antes jogo jogar ganhei perdi cartão gato carro cara tão são mão pão chão banco mesa'.split(' ');
-const GRAMATICA = ['chácara espiral', 'espiral', 'repulsão celeste', 'repulsão', 'raio', 'celeste', 'tufão esmeralda', 'tufão', 'esmeralda', 'bola de fogo', 'bola', 'fogo', 'semente solar', 'semente', 'lua cortante', 'lua', 'mil garças', 'garças', 'papel bomba', 'bomba', 'estrela', ...COMUNS, '[unk]'];
-const COMANDOS = [
+const MODELOS = 'https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-';
+// frases: nomes ouvidos; comuns: palavras do dia a dia, sem as quais qualquer conversa viraria uma técnica;
+// completo: nomes inteiros, que valem antes mesmo de a pessoa terminar de falar.
+const FALAS = {
+  pt: {
+    modelo: 'pt-0.3', frases: ['chácara espiral', 'espiral', 'repulsão celeste', 'repulsão', 'raio', 'celeste', 'tufão esmeralda', 'tufão', 'esmeralda', 'bola de fogo', 'bola', 'fogo', 'semente solar', 'semente', 'lua cortante', 'lua', 'mil garças', 'garças', 'papel bomba', 'bomba', 'estrela'],
+    comuns: 'chácara espero esperar esperando espiar a o e é de da do das dos em na no nas nos um uma que não sim eu você ele ela nós eles meu minha seu sua isso isto esse essa aqui ali lá agora hoje ontem amanhã já vou vai vamos foi ser está estou tem tenho ter fazer faz quero quer pode posso para pra por com sem mais menos muito pouco bem bom boa mal mas ou se como quando onde porque quem qual tudo nada todo toda gente casa dia noite hora tempo mãe pai irmão amigo olha vem sai pega deixa espera calma caramba nossa então assim também só até depois antes jogo jogar ganhei perdi cartão gato carro cara tão são mão pão chão banco mesa',
+    comandos: [
   ['espiral', /\bespira(l|is)\b/],
   ['repulsao', /\brepulsao\b/],
   ['tufao', /\btufao\b|\besmeraldas?\b/],
   ['brasa', /\bbolas? de fogo\b|\bfogo\b/],
   ['semente', /\bsementes?\b|\bsolar\b/], ['lua', /\blua\b|\bcortantes?\b/], ['garcas', /\bgarcas?\b|\bgracas\b/],
   ['arma0', /\b(kunai|cunai|cunhai|kunais|cunais)\b/], ['arma1', /\b(shuriken|xuriken|churiquen|shurikens|estrela)\b/], ['arma2', /\b(bomba|papel)\b/],
-];
+    ],
+    completo: /ch[a-z]* espiral|repulsao celeste|tufao esmeralda|bola de fogo|semente solar|lua cortante|mil garcas|papel bomba/,
+  },
+  en: {
+    modelo: 'en-us-0.15', frases: ['fireball', 'fire ball', 'fire', 'ball', 'sun seed', 'sun', 'seed', 'moon blade', 'moon', 'blade', 'thousand cranes', 'thousand', 'cranes', 'emerald typhoon', 'emerald', 'typhoon', 'sky repulsion', 'sky', 'repulsion', 'spiral chakra', 'chakra spiral', 'spiral', 'chakra', 'paper bomb', 'paper', 'bomb', 'star'],
+    comuns: 'the a an and or but if so i you he she it we they me him her us them my your his our their this that these those is are was were be been am do does did done have has had can could will would should may might must not no yes okay oh hey hello hi what when where why who how which all some any many much more most less very really just only also too again now then here there today tomorrow yesterday day night morning time year week go going went come came get got give take make made see saw look looking say said tell know think want need like love wait stop start play playing game win won lost lose good bad great nice cool big small little new old one two three four five six seven eight nine ten for from with without of to in on at by up down out off over under into about after before house home car dog cat man woman people friend mother father brother sister water food phone door hand hands head son some sons see seat seed soon noon room mood fall call wall tall blue play played red white black far fur fired five fine call stone start stars',
+    comandos: [
+      ['espiral', /\bspiral\b/], ['repulsao', /\brepulsion\b/], ['tufao', /\btyphoon\b|\bemerald\b/], ['brasa', /\bfire ?ball\b/], ['semente', /\bsun seed\b/], ['lua', /\bmoon blade\b/], ['garcas', /\bcranes\b/],
+      ['arma0', /\bkunai\b/], ['arma1', /\bshuriken\b|\bstar\b/], ['arma2', /\bpaper bomb\b|\bbomb\b/],
+    ],
+    completo: /spiral chakra|chakra spiral|sky repulsion|emerald typhoon|fire ?ball|sun seed|moon blade|thousand cranes|paper bomb/,
+  },
+  de: {
+    modelo: 'de-0.15', frases: ['feuerball', 'feuer ball', 'feuer', 'ball', 'sonnen samen', 'sonnen', 'samen', 'mond klinge', 'mond', 'klinge', 'tausend kraniche', 'tausend', 'kraniche', 'smaragd taifun', 'smaragd', 'taifun', 'himmels stoß', 'himmels', 'stoß', 'spiral chakra', 'chakra spirale', 'spirale', 'spiral', 'chakra', 'papier bombe', 'papier', 'bombe', 'stern'],
+    comuns: 'der die das ein eine einen und oder aber wenn weil dass ich du er sie es wir ihr mich dich ihn uns euch mein dein sein unser ist sind war waren bin bist habe hast hat haben hatte kann kannst können will willst wollen soll muss müssen darf nicht kein keine ja nein okay hallo hey was wann wo warum wer wie welche alle alles etwas nichts viel viele mehr wenig sehr nur auch schon noch wieder jetzt dann hier dort da heute morgen gestern tag nacht zeit jahr woche gehen geht ging komm kommen kommt machen macht gemacht sehen sieh schau sagen sagt gesagt wissen weiß denken glaube brauche mag liebe warte warten stopp start spiel spielen spielt gewonnen verloren gut schlecht toll schön groß klein neu alt eins zwei drei vier fünf sechs sieben acht neun zehn für von mit ohne zu in im an am auf aus bei bis nach vor über unter um durch haus auto hund katze mann frau leute freund mutter vater bruder schwester wasser essen handy tür hand hände kopf himmel sonne sommer montag sonntag groß bloß los fall fallen bald feier teuer steuer kling klingel gern gestern',
+    comandos: [
+      ['espiral', /\bspirale?\b/], ['repulsao', /\bhimmels ?sto(ß|ss)\b/], ['tufao', /\btaifun\b|\bsmaragd\b/], ['brasa', /\bfeuer ?ball\b/], ['semente', /\bsonnen ?samen\b/], ['lua', /\bmond ?klinge\b/], ['garcas', /\bkraniche\b/],
+      ['arma0', /\bkunai\b/], ['arma1', /\bshuriken\b|\bstern\b/], ['arma2', /\bpapier ?bombe\b|\bbombe\b/],
+    ],
+    completo: /spiral chakra|chakra spirale|himmels ?sto(ß|ss)|smaragd ?taifun|feuer ?ball|sonnen ?samen|mond ?klinge|tausend kraniche|papier ?bombe/,
+  },
+};
+const juntar = s => idioma === 'de' ? s.replace(/\b(sonnen|mond|himmels|papier|smaragd|spiral|feuer) (samen|klinge|stoß|bombe|taifun|chakra|ball)\b/g, '$1$2') : idioma === 'pt' ? s.replaceAll('chácara', 'chakra') : s; // o reconhecedor separa ou troca algumas palavras
 export const normalizar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** Último comando falado na frase, ou null. */
-export function interpretar(texto) {
+export function interpretar(texto, F = FALAS[idioma]) {
   const s = normalizar(texto); let melhor = null, pos = -1;
-  for (const [id, re] of COMANDOS) for (const m of s.matchAll(new RegExp(re, 'g'))) if (m.index > pos) { pos = m.index; melhor = id; }
+  for (const [id, re] of F.comandos) for (const m of s.matchAll(new RegExp(re, 'g'))) if (m.index > pos) { pos = m.index; melhor = id; }
   return melhor;
 }
-const COMPLETO = /ch[a-z]* espiral|repulsao celeste|tufao esmeralda|bola de fogo|semente solar|lua cortante|mil garcas|papel bomba/;
-
+export { FALAS };
 export class Voz {
-  constructor(aoComando, aoEstado, aoOuvir = () => {}) { this.aoComando = aoComando; this.aoEstado = aoEstado; this.aoOuvir = aoOuvir; this.feitos = new Map(); this.ligada = false; this.nivel = 0; this.dito = null; }
+  constructor(aoComando, aoEstado, aoOuvir = () => {}) { this.F = FALAS[idioma]; this.aoComando = aoComando; this.aoEstado = aoEstado; this.aoOuvir = aoOuvir; this.feitos = new Map(); this.ligada = false; this.nivel = 0; this.dito = null; }
   /** No celular, o redutor de ruído do aparelho trata a voz distante como ruído; por isso fica desligado. */
   async iniciar(celular = false) {
     this.celular = celular;
@@ -52,13 +77,13 @@ export class Voz {
   async carregarLocal() {
     if (!window.Vosk) await new Promise((ok, erro) => { const s = document.createElement('script'); s.src = VOSK; s.onload = ok; s.onerror = () => erro(new Error('vosk.js não carregou')); document.head.append(s); });
     let limite;
-    this.modelo = await Promise.race([window.Vosk.createModel(MODELO), new Promise((_, erro) => { limite = setTimeout(() => erro(new Error('tempo esgotado')), 120000); })]);
+    this.modelo = await Promise.race([window.Vosk.createModel(MODELOS + this.F.modelo + '.tar.gz'), new Promise((_, erro) => { limite = setTimeout(() => erro(new Error('tempo esgotado')), 120000); })]);
     clearTimeout(limite);
   }
   receberAudio(buf) { this.receberAmostras(buf.getChannelData(0).slice(), buf.sampleRate); }
   receberAmostras(d, taxa) {
     if (!this.rec) {
-      this.rec = new this.modelo.KaldiRecognizer(taxa, JSON.stringify(GRAMATICA));
+      this.rec = new this.modelo.KaldiRecognizer(taxa, JSON.stringify([...new Set([...this.F.frases, ...this.F.comuns.split(' ')]), '[unk]']));
       this.rec.on('partialresult', m => this._texto(m.result.partial, false));
       this.rec.on('result', m => this._texto(m.result.text, true));
     }
@@ -85,8 +110,8 @@ export class Voz {
   /** Parcial: só o nome completo dispara. Final: uma parte do nome vale se foi dita sozinha. */
   _texto(texto, final) {
     const limpo = (texto || '').replaceAll('[unk]', ' ').trim();
-    if (limpo) this.aoOuvir(limpo.replaceAll('chácara', 'chakra')); // o reconhecedor não tem a palavra “chakra”
-    const id = limpo && (COMPLETO.test(normalizar(limpo)) || (final && limpo.split(/\s+/).length <= 2)) ? interpretar(limpo) : null;
+    if (limpo) this.aoOuvir(juntar(limpo));
+    const id = limpo && (this.F.completo.test(normalizar(limpo)) || (final && limpo.split(/\s+/).length <= 2)) ? interpretar(limpo, this.F) : null;
     if (id && this.dito !== id) this.aoComando(id);
     this.dito = final ? null : id || this.dito;
   }
@@ -94,7 +119,7 @@ export class Voz {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return this.aoEstado('indisponivel');
     const r = this.r = new SR(); this.ligada = true; this.falhas = 0;
-    Object.assign(r, { lang: 'pt-BR', continuous: true, interimResults: true, maxAlternatives: 3 });
+    Object.assign(r, { lang: local, continuous: true, interimResults: true, maxAlternatives: 3 });
     r.onstart = () => { this.feitos.clear(); if (!this.falhas) this.aoEstado('navegador'); };
     r.onresult = e => this.receber(e);
     r.onerror = e => {
