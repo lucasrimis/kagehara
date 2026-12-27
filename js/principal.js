@@ -29,8 +29,11 @@ let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeig
 
 /* HUD */
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
-$('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small></li>`).join('');
-$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${idioma === 'de' ? t(T.nome) : t(T.nome).toLowerCase()}</q> ${T.mais ? t(T.mais) : ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('')}</span><span class="como tec">${t('tecla')} ${i + 1}</span></li>`).join('');
+// No celular com câmera, o movimento de cada poder aparece em emoji; os selos usam as duas mãos.
+const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
+const gestoDe = (id, T) => SELOS[id] ? '2× ' + SELOS[id].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join('›') : '<i>🗣️</i>' + (id === 'repulsao' ? '›<i>✋✋</i>' : T.carga ? '›' + LANCAR : '');
+$('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small><span class="ges">${['☝️', '✌️', `3 ${t('dedos')}`][i]}</span><span class="ges lancar">${LANCAR}</span></li>`).join('');
+$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${idioma === 'de' ? t(T.nome) : t(T.nome).toLowerCase()}</q> ${T.mais ? t(T.mais) : ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('')}</span><span class="como tec">${t('tecla')} ${i + 1}</span><span class="ges">${gestoDe(id, T)}</span></li>`).join('');
 const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
 const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
 function hud() {
@@ -39,7 +42,7 @@ function hud() {
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
   for (const li of el.tecs) {
     const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < TECNICAS[id].custo);
-    if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } li.querySelectorAll('img').forEach((im, i) => im.classList.toggle('feito', i < n)); }
+    if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } for (const q of ['img', '.ges i']) li.querySelectorAll(q).forEach((im, i) => im.classList.toggle('feito', i < n)); }
   }
   const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), t(ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa')); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
   el.treino.hidden = jogo.modo !== 'treino';
