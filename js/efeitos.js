@@ -101,6 +101,21 @@ const MALHAS = {
   estrela() { const l = [], p = (r, a, h) => P4(Math.cos(a) * r, h, Math.sin(a) * r), n = 8; for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const a = i * TAU / 4, m = TAU / 8, ponta = p(.52, a + .1, 0), v0 = p(.15, a - m, 0), v1 = p(.15, a + m, 0), cr = p(.17, a, .04 * s), i0 = p(.07, a - m, .03 * s), i1 = p(.07, a + m, .03 * s), im = p(.07, a, .03 * s); tri(l, ponta, v0, cr); tri(l, ponta, cr, v1); tri(l, v0, i0, im, cr); tri(l, cr, im, i1, v1); } for (let i = 0; i < n; i++) { const a = i * TAU / n, b = a + TAU / n; tri(l, p(.07, a, .03), p(.07, b, .03), p(.07, b, -.03), p(.07, a, -.03)); } return l; },
   crescente() { const l = [], n = 44, s = i => { const a = Math.PI * i / n, x = Math.cos(a) * 2.5, e = Math.sin(a), h = .2 * Math.pow(e, .7); return [P4(x, 0, e * 1.72, 1), P4(x, h, e * 1.3, 0), P4(x, 0, e * .74, .72), P4(x, -h, e * 1.3, 0)]; }; for (let i = 0; i < n; i++) { const a = s(i), b = s(i + 1); for (let k = 0; k < 4; k++) tri(l, a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]); } return l; },
   garca() { const l = [], bico = P4(0, .5, 1.02), pes = P4(0, .55, .8), peito = P4(0, .02, .32), costas = P4(0, .3, 0), ventre = P4(0, -.12, 0), rabo = P4(0, .5, -1.05), anca = P4(0, .03, -.34); for (const s of [1, -1]) { const f = P4(.13 * s, .1, 0); tri(l, f, peito, costas); tri(l, f, costas, anca); tri(l, f, ventre, peito); tri(l, f, anca, ventre); tri(l, peito, P4(.06 * s, .16, .34), pes, P4(0, .12, .5)); tri(l, pes, P4(.035 * s, .52, .82), bico); tri(l, anca, P4(.05 * s, .14, -.36), rabo); const w = P4(1.15 * s, .26, -.1, 1), m = P4(.55 * s, .24, .24, .4), t = P4(.55 * s, .2, -.32, .4); tri(l, P4(.08 * s, .18, .26), m, t, P4(.08 * s, .18, -.28)); tri(l, m, w, t); } return l; },
+  dragao() { // cabeça em brasa: focinho em cunha, chifres para trás e leque de labaredas
+    const l = [], M = P4(0, .26, .98, .4), T = P4(0, .42, -.1, .2), K = P4(0, .1, -.55), G = P4(0, -.36, .84, .6), V = P4(0, -.34, .02);
+    for (const s of [1, -1]) {
+      const B = P4(.3 * s, .34, .15, .75), C = P4(.42 * s, 0, -.12, .1), N = P4(.13 * s, .16, 1.04, .8), J = P4(.34 * s, -.07, .05, .2), U = P4(.11 * s, .03, 1.02, .9), Q = P4(.3 * s, -.2, .02, .3);
+      tri(l, T, B, M); tri(l, B, N, M); tri(l, B, J, U, N); tri(l, M, N, U, P4(0, .05, 1)); tri(l, B, C, J); tri(l, T, C, B); tri(l, T, K, C); tri(l, C, K, V, Q); tri(l, Q, G, V); tri(l, Q, P4(0, -.2, .3), G);
+      const a = [P4(.12 * s, .4, .02, .5), P4(.3 * s, .34, -.04, .5), P4(.2 * s, .32, -.2, .5)], m = [P4(.34 * s, .84, -.5, .8), P4(.46 * s, .78, -.52, .8), P4(.4 * s, .72, -.6, .8)], p = P4(.3 * s, 1.12, -1.25, 1);
+      for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; tri(l, a[i], a[j], m[j], m[i]); tri(l, m[i], m[j], p); }
+      for (let i = 0; i < 4; i++) { const y = .26 - i * .15; tri(l, P4(.38 * s, y + .08, -.1, .2), P4(.38 * s, y - .08, -.16, .2), P4((1.05 - i * .1) * s, y * 1.9 + .1, -.75, 1)); }
+    } return l;
+  },
+  gomo() { // anel do corpo: placas sobrepostas, com borda acesa e crista
+    const l = [], n = 8, p = (k, r, z, w) => { const a = k * TAU / n + TAU / 16; return P4(Math.cos(a) * r, Math.sin(a) * r, z, w); };
+    for (let k = 0; k < n; k++) { tri(l, p(k, .4, .55, 0), p(k + 1, .4, .55, 0), p(k + 1, .6, -.3, .25), p(k, .6, -.3, .25)); tri(l, p(k, .6, -.3, .25), p(k + 1, .6, -.3, .25), p(k + 1, .5, -.42, 1), p(k, .5, -.42, 1)); }
+    for (const s of [1, -1]) tri(l, P4(.05 * s, .42, .45, .2), P4(.12 * s, .5, -.3, .5), P4(0, 1.15, -.65, 1)); return l;
+  },
   rocha() { // pedregulho facetado: esfera amassada por ruído
     const l = [], nu = 11, nv = 7, ac = (a, b) => { const v = Math.sin((a % nu) * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const p = (i, j) => { const h = (j / nv - .5) * Math.PI, g = i / nu * TAU + (j % 2) * .28, q = j === 0 || j === nv ? .84 : .76 + ac(i, j) * .34; return P4(Math.cos(h) * Math.cos(g) * q * 1.12, Math.sin(h) * q * .9, Math.cos(h) * Math.sin(g) * q); };
@@ -241,6 +256,19 @@ export class Efeitos {
     const n = this.leve > 1 ? 2 : 4; for (let i = 0; i < n; i++) { const k = r * 1.3 * (1 - i * .12 * 4 / n); this.disco(1, [x, y, z + i * r * .09], [k, 0, k * .12], [0, k, k * .1], { giro: giro * (1 + i * .15), s: 11 + i * 4.1, a: a * (.95 - i * .12), cor: '#3fb4ff', cor2: '#eefbff' }); }
     this.disco(1, [x, y, z + r * .4], [-r * .8, 0, 0], [0, r * .8, 0], { giro: giro * 1.3, s: 31, a: .55 * a, cor: '#7fd4ff', cor2: '#ffffff' });
     this.brilho(4, x, y, z, r * 1.42, '#8fdcff', .45 * a, giro % 1); this.luz(x, y, z, r * 4, '#6fcaff', a);
+  }
+  /** Dragão de brasa: nos vai da cabeça à cauda; placas escuras com bordas acesas e chamas na crina. */
+  dragao(nos, r, t, dir = null) {
+    if (nos.length < 3) return; const base = (a, b) => { const d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], h = Math.hypot(...d) || 1, Z = d.map(v => v / h), w = Math.hypot(Z[0], Z[2]) || 1, X = [Z[2] / w, 0, -Z[0] / w]; return [X, [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]], Z]; }, m = (v, k) => v.map(c => c * k), n = nos.length;
+    for (let i = 1; i < n; i++) {
+      const p = nos[i], g = r * (.95 - .75 * (i / n) ** 1.6), [X, Y, Z] = base(nos[i - 1], nos[Math.min(n - 1, i + 1)]), y = Y[1] < 0 ? -1 : 1, v = (t * 1.7 + i * .37) % 1;
+      this.malha('gomo', DOBRA, p, m(X, g), m(Y, g * y), m(Z, Math.max(g, r * .62)), { cor: '#a3200c', cor2: '#ffb02e' }); this.brilho(0, p[0], p[1], p[2] + .2, g * 1.9, '#ff5a12', .38);
+      if (!this.leve || i % 2) this.brilho(1, p[0], p[1] + g * (.75 + v * .7), p[2] + .25, g * (.5 + v * .3), '#ff7a1c', .85, i * .13 % 1, .1 + v * .6);
+    }
+    const c = nos[0], [X, Y, Z] = dir ? base(dir, [0, 0, 0]) : base(c, nos[2]), k = r * 1.75, y = Y[1] < 0 ? -1 : 1, em = (u, v, w) => c.map((q, i) => q + (X[i] * u + Y[i] * v * y + Z[i] * w) * k);
+    this.malha('dragao', DOBRA, c, m(X, k), m(Y, k * y), m(Z, k), { cor: '#a8240c', cor2: '#ff9a2e' }); for (const s of [1, -1]) this.brilho(3, ...em(.3 * s, .25, .3), r * .2, '#fff2b0', 1);
+    for (let i = this.leve ? 3 : 6; i--;) { const v = (t * 1.9 + i / 6) % 1; this.brilho(1, ...em((i % 3 - 1) * .35, .25 + v * .45, -.65 - v * .5), r * (.5 + v * .3), '#ff7a1c', .9, i * .17, .1 + v * .55); }
+    this.brilho(0, c[0], c[1], c[2] + .4, r * 3, '#ff7a1c', .5); this.luz(...c, r * 8, '#ff8a30', 1.2);
   }
   /** Rocha solta no ar; brasa acende as rachaduras. */
   rocha(x, y, z, r, giro, brasa = 0) {

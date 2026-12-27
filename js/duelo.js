@@ -7,7 +7,7 @@ export const LONGE = 11, ESPELHO = 1.5, VITORIAS = 2;
 export const ATAQUES = {
   0: { dano: 5, vel: 13, larg: .5, alto: true, pausa: .5 }, 1: { dano: 6, vel: 13, larg: .45, alto: true, pausa: .85 }, 2: { dano: 12, vel: 10.5, larg: .95, pausa: 1.1 },
   fogo: { dano: 20, vel: 9.5, larg: 1 }, semente: { dano: 18, vel: 15, larg: .65, alto: true }, lua: { dano: 18, vel: 11, larg: 9, alto: true }, tufao: { dano: 26, vel: 10, larg: 1.1 },
-  garca: { dano: 2, vel: 11, larg: .5 }, raio: { dano: 14 }, espiral: { dano: 24 }, punho: { dano: 22 }, repulsao: { dano: 8 }, mare: { dano: 12, vel: 9.5 }, lama: { dano: 3 }, rocha: { dano: 22, vel: 11, larg: .85 }, colosso: { dano: 27, vel: 8.5, larg: 1.25 },
+  garca: { dano: 2, vel: 11, larg: .5 }, raio: { dano: 14 }, espiral: { dano: 24 }, punho: { dano: 22 }, repulsao: { dano: 8 }, mare: { dano: 12, vel: 9.5 }, lama: { dano: 3 }, dragao: { dano: 25, vel: 9.5, larg: 1.15 }, rocha: { dano: 22, vel: 11, larg: .85 }, colosso: { dano: 27, vel: 8.5, larg: 1.25 },
 };
 const CARGAS = ['semente', 'lua', 'tufao', 'repulsao', 'espiral', 'punho', 'fogo', 'colosso', 'rocha'];
 
@@ -30,6 +30,7 @@ export class Duelo {
     const j = this.j;
     if (id === 'muralha') j.muro.t = j.natureza === 'pedra' ? 5.5 : 4;
     else if (id === 'garcas') this.disparou('garca', 0);
+    else if (id === 'dragao') this.disparou(id, 0);
     else if (id === 'raio') { this.disparou('raio', 0); j.depois(.75, () => { const e = this.rival; if (!e) return; j.raios = { t: .5, alvos: [{ x: e.x, z: e.z }], semente: R() * 1e4 }; j.som.tocar('raio'); j.tremor = .5; }); }
     else if (id === 'repulsao' || id === 'mare' || id === 'lama') this.disparou(id, 0);
   }
@@ -61,7 +62,7 @@ export class Duelo {
     }
     if (k === 'lama') { j.lamaT = 5; j.som.tocar('lama'); j.texto('Atolado!', j.W / 2, j.H * .62, '#e0b088', .045); return this._levar(k); } // prende os pés: por 5 s o desvio fica lento
     if (k === 'garca') { for (let i = 0; i < 10; i++) j.depois(i * .09, () => this._vem(k, j.cam.x + (R() - .5) * 1.6, 1.2 + R() * .5)); j.som.tocar('garcas'); return; }
-    j.som.tocar(k === 'fogo' ? 'fogo' : k === 'tufao' ? 'vento' : k === 'colosso' ? 'colosso' : k === 'rocha' ? 'lancar' : k.length > 1 ? 'lua' : 'lancar');
+    j.som.tocar(k === 'fogo' || k === 'dragao' ? k : k === 'tufao' ? 'vento' : k === 'colosso' ? 'colosso' : k === 'rocha' ? 'lancar' : k.length > 1 ? 'lua' : 'lancar');
     for (const d of k === '1' ? [-.75, 0, .75] : [0]) this._vem(k, x + d, 1.4);
   }
   _vem(k, x, y) {
@@ -89,7 +90,7 @@ export class Duelo {
   _esquivei() { const j = this.j; if (this.esqT > 0) return; this.esqT = .5; j.som.tocar('esquiva'); j.texto('Esquiva!', j.W / 2, j.H * .62, '#8be0cf', .045); j.ki = Math.min(100, j.ki + 5); this._responder('esq', ''); }
   _levar(k) {
     const j = this.j; if (this.encerrada || !j.vida || j.modo !== 'duelo') return;
-    if (k === 'fogo' || k === 'semente') j.ef?.estouro(j.cam.x, .7, 1.9, 1.5, k === 'fogo' ? 'fogo' : 'sol');
+    if (k === 'fogo' || k === 'dragao' || k === 'semente') j.ef?.estouro(j.cam.x, .7, 1.9, 1.5, k === 'semente' ? 'sol' : 'fogo');
     if (k === 'rocha') j.estilhacar(j.cam.x, .9, 1.9); if (k === 'colosso') this.afasta = 1;
     const d = this._dano(k); j.vida = Math.max(0, j.vida - d); j.dor = Math.min(1, .4 + d / 30); j.tremor = Math.max(j.tremor, .3 + d / 40); j.combo = 0; j.som.tocar(d > 9 ? 'explosao' : 'dano'); if (d > 9) j.som.tocar('dano');
     this._responder('dano', k, d); if (j.vida > 0) return;
@@ -98,7 +99,7 @@ export class Duelo {
   _resultado(m) {
     const j = this.j, e = this.rival; if (!e || this.encerrada) return; const p = j.proj(e.x, e.alt * .8, e.z);
     if (m.r === 'dano' && ATAQUES[m.k]) {
-      if (m.k === 'fogo' || m.k === 'semente') j.ef?.estouro(e.x, .95, e.z - .3, 2.4, m.k === 'fogo' ? 'fogo' : 'sol');
+      if (m.k === 'fogo' || m.k === 'dragao' || m.k === 'semente') j.ef?.estouro(e.x, .95, e.z - .3, 2.4, m.k === 'semente' ? 'sol' : 'fogo');
       const d = num(m.d, 0, 99) || ATAQUES[m.k].dano, f = fator(ELEMENTO[m.k] || j.natureza, e.nat); if (f > 1) j.texto('Vantagem!', p.x, p.y - j.H * .09, '#ffd35c', .036); e.vida = num(m.v, 0, 100); e.flash = .14; j.combo++; j.comboT = 2.6; j.maxCombo = Math.max(j.maxCombo, j.combo); j.pontos += d * 10; j.som.tocar('acerto'); j.faiscas(e, '#ffc247', 8); j.texto(`-${d}`, p.x + (R() - .5) * 60, p.y - 30, '#ffc75c', .05);
       if (+m.k <= 2) j.ki = Math.min(100, j.ki + 4);
       if (m.k === 'rocha') j.estilhacar(e.x, 1, e.z - .2);
@@ -137,7 +138,7 @@ export class Duelo {
     if (!this.acabou) this.relogio = setTimeout(() => this.ativo && this._novaRodada(this.n + 1), 3600);
   }
   _aplicarFim(venci) {
-    const j = this.j; if (this.encerrada) return; this.encerrada = true; j.trava = 99; j.carga = j.sopro = null; j.tiros = []; j.vaga = j.vagaRival = j.lama = null; j.lamaT = 0; this.eu = this.ele = this.marca = null; this.ui.rodada();
+    const j = this.j; if (this.encerrada) return; this.encerrada = true; j.trava = 99; j.carga = j.sopro = null; j.tiros = []; j.vaga = j.vagaRival = j.lama = j.dragao = null; j.lamaT = 0; this.eu = this.ele = this.marca = null; this.ui.rodada();
     if (venci) { const e = this.rival; if (e) { j.impacto = null; j.inimigos = []; j.som.tocar('explosao'); j.congela = .12; for (let i = 0; i < 26; i++) j.fx.push({ tipo: 'fumo', x: e.x + R() - .5, y: e.alt * R(), z: e.z, vx: (R() - .5) * 4, vy: 1 + R() * 3, vz: 0, t: 0, max: .7 + R() * .9, r: .25 + R() * .45, cor: '#1d1a1c' }); } }
     this.acabou = this.meus >= VITORIAS || this.dele >= VITORIAS;
     j.anunciar(this.acabou ? (venci ? 'Vitória!' : 'Derrota') : venci ? 'Rodada vencida' : 'Rodada perdida', venci ? '勝' : '敗', venci ? '#2c6a62' : '#b23b2a');

@@ -1,6 +1,6 @@
 // Efeitos gravados (pasta sons, licença CC0) e música sintetizada. Se uma gravação não carregar, toca a versão sintetizada.
-const GRAVADOS = { lancar: 3, esquiva: 2, acerto: 3, metal: 2, dano: 2, explosao: 2, bomba: 2, fogo: 2, raio: 2, pedra: 2, lua: 1, garcas: 1, onda: 1, repulsao: 1, vento: 1, carga: 1, selo: 1, negado: 1, alerta: 1, mare: 1, punho: 1, choque: 2, lama: 1, rocha: 2, colosso: 1 };
-const RESERVA = { bomba: 'explosao', repulsao: 'explosao', vento: 'lua', mare: 'pedra', punho: 'raio', choque: 'metal', lama: 'pedra', rocha: 'explosao', colosso: 'vento' };
+const GRAVADOS = { lancar: 3, esquiva: 2, acerto: 3, metal: 2, dano: 2, explosao: 2, bomba: 2, fogo: 2, raio: 2, pedra: 2, lua: 1, garcas: 1, onda: 1, repulsao: 1, vento: 1, carga: 1, selo: 1, negado: 1, alerta: 1, mare: 1, punho: 1, choque: 2, lama: 1, rocha: 2, colosso: 1, dragao: 1 };
+const RESERVA = { bomba: 'explosao', repulsao: 'explosao', vento: 'lua', mare: 'pedra', punho: 'raio', choque: 'metal', lama: 'pedra', rocha: 'explosao', colosso: 'vento', dragao: 'fogo' };
 export class Som {
   constructor() { this.mudo = false; this.volume = .5; this.gravados = {}; this.ultimo = {}; }
   iniciar() {

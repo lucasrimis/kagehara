@@ -21,6 +21,7 @@ export const TECNICAS = {
   colosso: { nome: 'Espiral Gigante', kanji: '旋', custo: 55, cor: '#5cc8ff', por: 'voz', carga: true },
   lama: { nome: 'Lama Movediça', kanji: '沼', custo: 30, cor: '#6b4a2e', por: 'voz' },
   rocha: { nome: 'Rocha Flutuante', kanji: '巌', custo: 35, cor: '#9a8468', por: 'voz', carga: true },
+  dragao: { nome: 'Dragão de Fogo', kanji: '竜', custo: 50, cor: '#ff5a1e', por: 'voz' },
 };
 /** Golpes corpo a corpo: só acertam quem está perto. */
 export const DE_PERTO = ['espiral', 'punho'];
@@ -72,7 +73,7 @@ export class Jogo {
   zerar() {
     this.ef?.zerar(); this.dicaT = 0;
     Object.assign(this, { modo: 'menu', t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [],
-      arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, vaga: null, vagaRival: null, lama: null, lamaT: 0, giro: null, arcos: [], raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
+      arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, vaga: null, vagaRival: null, lama: null, lamaT: 0, giro: null, dragao: null, arcos: [], raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
   }
   comecar(modo) {
     this.zerar(); this.modo = modo; this.som.tensao = 1;
@@ -139,6 +140,7 @@ export class Jogo {
       garcas: () => { this.som.tocar('garcas'); for (let i = 0; i < 16; i++) this.depois(i * .07, () => { const e = this.inimigos.length ? this.inimigos[i % this.inimigos.length] : null; this.tiros.push({ tipo: 'garca', x: this.cam.x + (R() - .5) * 3.4, y: 1 + R() * 1.6, z: 1.2, vx: (R() - .5) * 9, vy: 2 + R() * 4, vz: 7, alvo: e, busca: true, vel: 17, vida: 3.5, rot: R() * 6, dano: 1.5, atingidos: new Set() }); }); },
       mare: () => { this.vaga = { x: this.cam.x, z: 1.8, t: 0, levados: new Map() }; this.som.tocar('mare'); this.tremor = .6; },
       lama: () => { this.lama = this.duelo ? { x: this.duelo.rival?.x || 0, z0: LONGE - 2, z1: LONGE + 2, larg: 2, t: 0, max: 5, dono: true } : { x: 0, z0: 5.5, z1: 17, larg: 4.2, t: 0, max: 11 }; this.som.tocar('lama'); this.tremor = .4; },
+      dragao: () => { this.dragao = { bx: this.cam.x, x: this.cam.x + .9, y: .3, z: 1.4, t: 0, trilha: [[this.cam.x + .9, .3, 1.4]], feridos: new Set() }; this.som.tocar('dragao'); this.tremor = .7; this.clarao = Math.max(this.clarao, .2); },
     })[id]?.();
     if (this.duelo && id !== 'repulsao') this.duelo.usou(id);
     if (T.carga) { this.carga = { id, t: 0 }; if (id === 'rocha') { this.tremor = .6; this.poeira(this.cam.x, 1.8, 10); } this.som.tocar(id === 'rocha' ? 'pedra' : id === 'tufao' || id === 'espiral' || id === 'colosso' ? 'vento' : id === 'punho' ? 'choque' : 'carga'); }
@@ -223,6 +225,25 @@ export class Jogo {
     for (let i = 0; i < 26; i++) { const a = R() * 6.28, w = 4 + R() * 6; this.fx.push({ tipo: i % 2 ? 'folha' : 'fumo', x: g.x, y: g.y, z: g.z, vx: Math.cos(a) * w, vy: Math.sin(a) * w + 1, vz: 0, t: 0, max: .6 + R() * .6, r: i % 2 ? .1 : .4, cor: i % 2 ? '#d94b33' : '#cfeeff' }); }
     for (const e of g.levados.keys()) if (this.inimigos.includes(e)) { e.preso = false; this.ferir(e, 14, true, 'colosso'); if (this.inimigos.includes(e)) Object.assign(e, { estado: 'empurrado', t: 0, vz: 12, vx: (R() - .5) * 4 }); }
   }
+  /** Dragão de Fogo: serpenteia pelo vale de um inimigo a outro, deixa todos em chamas e explode lá no fundo. */
+  _dragao(dt) {
+    const d = this.dragao; if (!d) return; d.t += dt; const z0 = d.z, rv = this.duelo?.rival; d.z += dt * (6 + Math.min(1, d.t / .6) * 6);
+    const alvo = rv || this.inimigos.filter(e => !d.feridos.has(e) && e.z > d.z).sort((p, q) => p.z - q.z)[0], k = Math.min(1, d.t / .5);
+    d.bx += lim((alvo ? alvo.x : 0) - d.bx, -7 * dt, 7 * dt); d.x = d.bx + Math.cos(d.t * 5.2) * 1.05; d.y = .3 + (1.35 + Math.sin(d.t * 4.1) * .55) * k;
+    d.trilha.unshift([d.x, d.y, d.z]); if (d.trilha.length > 110) d.trilha.pop();
+    for (const p of [...this.tiros]) if (p.inimigo && Math.abs(p.z - d.z) < 1.2 && Math.hypot(p.x - d.x, p.y - d.y) < 1.8) this.tiros.splice(this.tiros.indexOf(p), 1);
+    for (const e of [...this.inimigos]) {
+      if (e.tipo === 'rival' || d.feridos.has(e) || e.z < z0 - .9 || e.z > d.z + .8 || Math.abs(e.x - d.bx) > 2.3) continue;
+      d.feridos.add(e); this.tremor = Math.max(this.tremor, .5); if (this.em3d) this.ef.estouro(e.x, 1, e.z + .3, 1.1, 'fogo'); this.ferir(e, e.tipo === 'mestre' ? 13 : 9, true, 'dragao');
+      for (let i = 1; i <= 3; i++) this.depois(i * .45, () => { if (!this.inimigos.includes(e)) return; this.ferir(e, 1.5, true, 'dragao'); for (let n = 0; n < 5; n++) this.fx.push({ tipo: 'bola', x: e.x + (R() - .5) * .7, y: e.y + R() * e.alt, z: e.z - .2, vx: 0, vy: 1.4, vz: 0, t: 0, max: .4, r: .18, cor: n % 2 ? '#ff7a1c' : '#ffc247' }); });
+    }
+    if (rv ? d.z > rv.z - .6 : d.z > 21) { if (!rv) this.explodirFogo(d.x, 1, d.z); this.dragao = null; }
+  }
+  /** Pontos do corpo, da cabeça à cauda, com espaço igual entre eles. */
+  _corpo(trilha) { const n = [20, 14, 10][this.leve || 0], nos = [trilha[0]]; for (const p of trilha) { const u = nos[nos.length - 1]; if (Math.hypot(p[0] - u[0], p[1] - u[1], p[2] - u[2]) >= .36 * 20 / n) { nos.push(p); if (nos.length >= n) break; } } return nos.filter(p => p[2] > .7); }
+  /** O dragão do rival é um projétil: a cabeça vem reta, para dar para desviar, e o corpo ondula atrás. */
+  _corpoTiro(p) { const v = Math.hypot(p.vx, p.vy, p.vz) || 1, n = [18, 13, 9][this.leve || 0]; return Array.from({ length: n }, (_, i) => { const q = i * .4 * 18 / n / v, k = Math.min(1, i / 4); return [p.x - p.vx * q + Math.sin(this.t * 7 - i * .6) * .75 * k, Math.max(.2, p.y - p.vy * q + Math.cos(this.t * 6 - i * .5) * .5 * k), p.z - p.vz * q]; }).filter(q => q[2] > .5); }
+  _desDragao(nos) { for (let i = nos.length - 1; i >= 0; i--) { const s = this.proj(...nos[i]); A.bolaFogo(this.c, s.x, s.y, Math.min(this.H * .3, (i ? .48 * (1 - i / nos.length * .7) : .8) * s.e), this.t + i * .3); } }
   /** Lama Movediça: quem pisa afunda e quase para. */
   _lama(dt) {
     this.lamaT = Math.max(0, this.lamaT - dt); const l = this.lama; if (!l) return; if (l.dono && this.duelo?.rival) l.x += (this.duelo.rival.x - l.x) * Math.min(1, dt * 6);
@@ -357,7 +378,7 @@ export class Jogo {
     if (this.carga && (this.carga.t += dt) > 12) { this.ki = Math.min(100, this.ki + this.custo(this.carga.id)); this.carga = null; } // não usou: devolve o Chakra
     if (this.muro) { this.muro.sobe = Math.min(1, this.muro.sobe + dt * 5); if ((this.muro.t -= dt) <= 0) this.muro = null; }
     if (this.raios && (this.raios.t -= dt) <= 0) this.raios = null;
-    this._onda(dt); this._vaga(dt); this._giro(dt); this._lama(dt); this._cortes(dt); this._impacto(dt); this._sopro(dt); for (const e of [...this.inimigos]) if (this.ativo()) this._inimigo(e, dt);
+    this._onda(dt); this._vaga(dt); this._giro(dt); this._dragao(dt); this._lama(dt); this._cortes(dt); this._impacto(dt); this._sopro(dt); for (const e of [...this.inimigos]) if (this.ativo()) this._inimigo(e, dt);
     this._tiros(dt); this.duelo?.atualizar(dt);
     if (this.modo === 'treino') {
       if (Math.abs(this.cam.x) > .6) this.feitos.add('esquiva');
@@ -475,6 +496,8 @@ export class Jogo {
       else if (p.tipo === 'garca' && R() < dt * 14) E.solta({ k: 0, x: p.x, y: p.y, z: p.z, vy: -.3, max: .5, r: .05, cor: '#ffd98a' });
     }
     for (const k of this.cortes) E.rastroVento(k.x, k.y, k.z - .3, -2, k.esfera ? 1.9 : 1.6, dt, '#7dffc0', '#ffe08a', .6);
+    const dr = this.dragao ? this._corpo(this.dragao.trilha) : null, dv = this.tiros.find(p => p.tipo === 'dragao'), corpo = dr?.length ? dr : dv ? this._corpoTiro(dv) : null;
+    if (corpo?.length) for (let i = E._qtd(90, dt); i--;) { const q = corpo[Math.floor(R() * corpo.length)]; E.solta({ k: 3, x: q[0] + (R() - .5) * .7, y: q[1] + R() * .5, z: q[2], vx: (R() - .5) * 2, vy: 1 + R() * 2.5, max: .4 + R() * .5, r: .014 + R() * .014, cor: '#ffa63a', turb: 14, arrasto: 1 }); }
     if (this.giro) { const g = this.giro; E.rastroVento(g.x, g.y, g.z, 2, 2.5, dt, '#8fdcff', '#f0fbff', 1); E.rastroVento(g.x, g.y, g.z - .4, 2, 1.7, dt, '#bfeaff', '#ffffff', 1); if (R() < dt * 26) { const a = R() * 6.28; this.fx.push({ tipo: 'folha', x: g.x + Math.cos(a) * 2.4, y: g.y + Math.sin(a) * 2, z: g.z, vx: -Math.sin(a) * 7, vy: Math.cos(a) * 7, vz: 9, t: 0, max: .7, r: .09, cor: '#d94b33' }); } }
     const im = this.impacto; if (im && im.id !== 'punho') E.rastroVento(im.e.x, im.e.y + im.e.alt * .55, im.e.z - .5, -2, .9, dt, '#8fdcff', '#f0fbff', 1);
     for (const v of [this.vaga, this.vagaRival]) if (v) { // espuma e gotas arrancadas da crista
@@ -500,7 +523,7 @@ export class Jogo {
       else if (p.tipo === 'semente') E.sol(...o, .5, t);
       else if (p.tipo === 'lua') { const b = plano(p, .4, Math.sin(p.rot * .25) * .12); for (let i = this.leve ? 0 : 2; i >= 0; i--) { const q = i * .03; E.lua([p.x - p.vx * q, p.y - p.vy * q, Math.max(.4, p.z - p.vz * q)], b.X, b.Y, b.Z, 1, i ? .3 / i : 1); } }
       else if (p.tipo === 'tufao') { const b = plano(p, .42, -.24); E.tufao(o, b.X, b.Z, b.Y, 1, p.rot * 1.2); }
-      else if (p.tipo === 'colosso') E.gigante(...o, 1.15, t * 9); else if (p.tipo === 'rocha') E.rocha(...o, .62, p.rot * .3, .5);
+      else if (p.tipo === 'colosso') E.gigante(...o, 1.15, t * 9); else if (p.tipo === 'rocha') E.rocha(...o, .62, p.rot * .3, .5); else if (p.tipo === 'dragao') E.dragao(this._corpoTiro(p), .62, t, [p.vx, p.vy, p.vz]);
       else if (p.tipo === 'garca') E.garca(o, p.vx, p.vz, .34, p.rot);
       else if (p.tipo === 1) { const b = plano(p, .6, -.4), g = p.rot * 1.3, c = Math.cos(g), s = Math.sin(g); E.arma(1, o, b.X.map((v, i) => v * c + b.Z[i] * s), b.Y, b.X.map((v, i) => -v * s + b.Z[i] * c), .8, t); }
       else { const { d, l, u } = p.inimigo ? this._base(p, -.42, .25) : this._base(p, .5, -.3); E.arma(p.tipo, o, l, u[1] < 0 ? u.map(v => -v) : u, d, 1.15, t); }
@@ -511,6 +534,7 @@ export class Jogo {
       if (k.esfera) { const q = Math.min(1, (k.t - 1.1) / .5); E.casca(k.x, k.y, k.z - .1, .3 + 1.7 * (1 - Math.pow(1 - q, 3)), t * 5, lim((2.05 - k.t) / .3, 0, 1), '#1fc98c', '#ffe08a'); }
     }
     const im = this.impacto; if (im) { if (im.id === 'punho') { E.punho(im.e.x, im.e.y + im.e.alt * .5, im.e.z - .5, .46 * (1 + im.t * .7), t); E.descarga(im.e.x, im.e.y, im.e.z - .25, im.e.alt, t); } else E.espiral(im.e.x, im.e.y + im.e.alt * .52, im.e.z - .55, .42 * (1 + im.t * 1.5), im.giro); }
+    if (this.dragao) E.dragao(this._corpo(this.dragao.trilha), .62 * lim(this.dragao.t / .35, .3, 1), t);
     if (this.giro) { const g = this.giro, k = lim(g.t / .45, .25, 1); E.gigante(g.x, g.y, g.z, 2.5 * k, t * 9, lim((21.5 - g.z) / 2, 0, 1)); }
     for (const a of this.arcos) E.arco(a.a, a.b, .035, .5, t, 1 - a.t / .4);
     for (const v of [this.vaga, this.vagaRival]) if (v) { const [l, h, a] = this._medidaVaga(v); E.vaga(v.x, v.z, l, h, a, v === this.vaga ? 1 : -1); }
@@ -555,6 +579,7 @@ export class Jogo {
     const itens = [...(this.leve > 1 ? A.OBJETOS.filter(o => o.z < 24) : A.OBJETOS).map(o => ({ z: o.z, f: () => { const p = this.proj(o.x, 0, o.z); if (p.x > -W * .5 && p.x < W * 1.5) A.desenharObjeto(c, o, p); } })),
       ...this.inimigos.map(e => ({ z: e.z, f: () => this._desInimigo(e) })), ...(plano2d ? [] : E ? [{ z: Math.max(.3, this.ef.perto - .02), f: () => this._colar(E) }] : []), ...this.tiros.map(p => ({ z: p.z, f: () => this._desTiro(p) })), ...this.fx.map(p => ({ z: p.z, f: () => this._desFx(p) }))];
     if (this.lama) itens.push({ z: 90, f: () => this._desLama(this.lama) }); if (this.lamaT > 0) itens.push({ z: 89, f: () => this._desLama({ x: this.cam.x, z0: 1.2, z1: 4.2, larg: 2.6, t: 5 - this.lamaT, max: 5 }) });
+    if (this.dragao?.trilha.length && plano2d) itens.push({ z: this.dragao.z - 1, f: () => this._desDragao(this._corpo(this.dragao.trilha)) });
     if (this.giro && plano2d) itens.push({ z: this.giro.z, f: () => { const g = this.giro, q = this.proj(g.x, g.y, g.z); A.concha(c, q.x, q.y, Math.min(H * .6, 2.3 * q.e), this.t * 12, 0, -.2); } });
     const o = this.onda360; if (o && plano2d) itens.push({ z: o.r * .75, f: () => A.ondaCeleste(c, (a, y, r) => { const q = this.proj(o.x + Math.cos(a) * r, y, Math.max(.45, Math.sin(a) * r)); return [q.x, q.y]; }, o.r, this.t, lim(1.25 - o.t / .9, 0, 1)) });
     if (plano2d) for (const k of this.cortes) itens.push({ z: k.z - .6, f: () => this._desCorte(k) });
@@ -597,6 +622,7 @@ export class Jogo {
     if (p.tipo === 'semente') return A.flor(c, s.x, s.y, Math.min(this.H * .3, .55 * s.e), this.t * 2);
     if (p.tipo === 'tufao') return A.tufao3d(c, this._plano(p, .4, -.24), lim(s.e * .025, 1.5, 8), p.rot * 1.2);
     if (p.tipo === 'lua') return A.crescente3d(c, this._plano(p, .42, Math.sin(p.rot * .25) * .12));
+    if (p.tipo === 'dragao') return this._desDragao(this._corpoTiro(p));
     if (p.tipo === 'colosso') return A.concha(c, s.x, s.y, Math.min(this.H * .5, 1.2 * s.e), this.t * 12, 0, -.3);
     if (p.tipo === 'rocha') return this._desRocha(s.x, s.y, Math.min(this.H * .4, .65 * s.e), p.rot * .3);
     if (p.tipo === 'garca') return A.garca(c, s.x, s.y, Math.min(70, .34 * s.e), p.rot, p.vx > 0 ? 1 : -1);
