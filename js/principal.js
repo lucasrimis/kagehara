@@ -18,7 +18,7 @@ const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; documen
 const memoria = navigator.deviceMemory || 8, fraco = new URLSearchParams(location.search).get('fraco') === '1' || (toque && (memoria <= 4 || (navigator.hardwareConcurrency || 8) <= 4));
 const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', muralha: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
 const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', muralha: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
-const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas 1, 4 a 9, 0 e -');
+const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas da lista de poderes');
 for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('aria-pressed', b.dataset.l === idioma); b.onclick = () => trocarIdioma(b.dataset.l); }
 const jogo = new Jogo($('#tela'), som, {
   fim(venceu, j) {
@@ -31,13 +31,13 @@ const jogo = new Jogo($('#tela'), som, {
 let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeight * .55, baixo: false }, teclas = new Set(), estadoVoz = '', ouviT = 0;
 
 /* HUD */
-const TECLAS = '1234567890-';
+const TECLAS = '1234567890-=rt';
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
 // No celular com câmera, o movimento de cada poder aparece em emoji; os selos usam as duas mãos.
 const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
 const gestoDe = (id, T) => SELOS[id] ? '2× ' + SELOS[id].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join('›') : '<i>🗣️</i>' + (id === 'repulsao' ? '›<i>✋✋</i>' : T.carga ? '›' + LANCAR : '');
 $('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small><span class="ges">${['☝️', '✌️', `3 ${t('dedos')}`][i]}</span><span class="ges lancar">${LANCAR}</span></li>`).join('');
-$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${idioma === 'de' ? t(T.nome) : t(T.nome).toLowerCase()}</q> ${T.mais ? t(T.mais) : ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('')}</span><span class="como tec">${t('tecla')} ${TECLAS[i]}</span><span class="ges">${gestoDe(id, T)}</span></li>`).join('');
+$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${idioma === 'de' ? t(T.nome) : t(T.nome).toLowerCase()}</q> ${T.mais ? t(T.mais) : ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('')}</span><span class="como tec">${t('tecla')} ${TECLAS[i].toUpperCase()}</span><span class="ges">${gestoDe(id, T)}</span></li>`).join('');
 const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
 const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
 function hud() {

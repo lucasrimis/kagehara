@@ -82,7 +82,7 @@ void main(){ vec3 V=normalize(vec3(uC.xy,0.)-vW), N=normalize(cross(dFdx(vW),dFd
  if(uK<.5){ vec3 r=reflect(-V,N); float e=n2(vL.xz*9.+vL.y*5.); vec3 amb=mix(vec3(.16,.13,.12),mix(vec3(.95,.66,.42),vec3(.42,.52,.66),smoothstep(0.,.7,r.y)),smoothstep(-.15,.12,r.y)); c=amb*(.62+e*.3)+vec3(1.,.9,.75)*(sp*1.3+d*.22)+fr*vec3(.9,.7,.5)*.5; }
  else if(uK<1.5) c=uCor*(.35+d*.75+b*.3)*(.75+.4*n2(vL.xz*22.));
  else if(uK<2.5){ vec2 s=vec2(vL.x,vL.z+.95); float t=step(abs(length(s*vec2(1.,.62))-.055),.014)+step(abs(s.x),.012)*step(abs(s.y),.2); c=mix(vec3(.93,.86,.68),vec3(.75,.12,.07),min(1.,t))*(.5+d*.6+b*.25); }
- else if(uK<3.5){ vec3 p=vW*1.6+uS; float n=fbm(p*1.7), f=fbm(p*5.); c=mix(vec3(.25,.24,.235),vec3(.53,.49,.43),n)*(.7+f*.55); c=mix(c,vec3(.22,.28,.13),smoothstep(.55,.8,n2(vW.xz*2.+vW.y))*max(0.,N.y)*.8); c*=.32+d*.95+b*.35; float r=abs(fbm(p*1.25+5.)-.5); c+=vec3(1.,.42,.1)*smoothstep(.028,0.,r)*uA*.9; o=vec4(c,1.); }
+ else if(uK<3.5){ vec3 w=uS>90.?vL*.8:vW, p=w*1.6+uS; float n=fbm(p*1.7), f=fbm(p*5.); c=mix(vec3(.25,.24,.235),vec3(.53,.49,.43),n)*(.7+f*.55); c=mix(c,vec3(.22,.28,.13),smoothstep(.55,.8,n2(w.xz*2.+w.y))*max(0.,N.y)*.8); c*=.32+d*.95+b*.35; float r=abs(fbm(p*1.25+5.)-.5); c+=vec3(1.,.42,.1)*smoothstep(.028,0.,r)*uA*.9; o=vec4(c,1.); }
  else { c=mix(uCor,uCor2,vK*.6)*(.55+d*.5+b*.35)+uCor2*fr*.7; }
  if(uLP.w>0.){ vec3 D=uLP.xyz-vW; float q=dot(D,D); c+=uLuz*max(.15,dot(N,normalize(D)))*uLP.w/(1.+q); }
  o=vec4(min(c,1.),1.); }`;
@@ -101,6 +101,11 @@ const MALHAS = {
   estrela() { const l = [], p = (r, a, h) => P4(Math.cos(a) * r, h, Math.sin(a) * r), n = 8; for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const a = i * TAU / 4, m = TAU / 8, ponta = p(.52, a + .1, 0), v0 = p(.15, a - m, 0), v1 = p(.15, a + m, 0), cr = p(.17, a, .04 * s), i0 = p(.07, a - m, .03 * s), i1 = p(.07, a + m, .03 * s), im = p(.07, a, .03 * s); tri(l, ponta, v0, cr); tri(l, ponta, cr, v1); tri(l, v0, i0, im, cr); tri(l, cr, im, i1, v1); } for (let i = 0; i < n; i++) { const a = i * TAU / n, b = a + TAU / n; tri(l, p(.07, a, .03), p(.07, b, .03), p(.07, b, -.03), p(.07, a, -.03)); } return l; },
   crescente() { const l = [], n = 44, s = i => { const a = Math.PI * i / n, x = Math.cos(a) * 2.5, e = Math.sin(a), h = .2 * Math.pow(e, .7); return [P4(x, 0, e * 1.72, 1), P4(x, h, e * 1.3, 0), P4(x, 0, e * .74, .72), P4(x, -h, e * 1.3, 0)]; }; for (let i = 0; i < n; i++) { const a = s(i), b = s(i + 1); for (let k = 0; k < 4; k++) tri(l, a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]); } return l; },
   garca() { const l = [], bico = P4(0, .5, 1.02), pes = P4(0, .55, .8), peito = P4(0, .02, .32), costas = P4(0, .3, 0), ventre = P4(0, -.12, 0), rabo = P4(0, .5, -1.05), anca = P4(0, .03, -.34); for (const s of [1, -1]) { const f = P4(.13 * s, .1, 0); tri(l, f, peito, costas); tri(l, f, costas, anca); tri(l, f, ventre, peito); tri(l, f, anca, ventre); tri(l, peito, P4(.06 * s, .16, .34), pes, P4(0, .12, .5)); tri(l, pes, P4(.035 * s, .52, .82), bico); tri(l, anca, P4(.05 * s, .14, -.36), rabo); const w = P4(1.15 * s, .26, -.1, 1), m = P4(.55 * s, .24, .24, .4), t = P4(.55 * s, .2, -.32, .4); tri(l, P4(.08 * s, .18, .26), m, t, P4(.08 * s, .18, -.28)); tri(l, m, w, t); } return l; },
+  rocha() { // pedregulho facetado: esfera amassada por ruído
+    const l = [], nu = 11, nv = 7, ac = (a, b) => { const v = Math.sin((a % nu) * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const p = (i, j) => { const h = (j / nv - .5) * Math.PI, g = i / nu * TAU + (j % 2) * .28, q = j === 0 || j === nv ? .84 : .76 + ac(i, j) * .34; return P4(Math.cos(h) * Math.cos(g) * q * 1.12, Math.sin(h) * q * .9, Math.cos(h) * Math.sin(g) * q); };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { tri(l, p(i, j), p(i + 1, j), p(i + 1, j + 1)); tri(l, p(i, j), p(i + 1, j + 1), p(i, j + 1)); } return l;
+  },
   pedra() { // bloco facetado, com faces irregulares
     const l = [], nx = 4, ny = 7, nz = 3, ac = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v) - .5; };
     const p = (i, j, k) => { const u = i / nx - .5, v = j / ny, w = k / nz - .5, f = 1 - v * .26; return P4((u + ac(i, j, k) * .13) * f, v + (j ? ac(j, k, i) * .07 : 0), (w * .55 + ac(k, i, j) * .11) * f); };
@@ -223,17 +228,24 @@ export class Efeitos {
   arco(a, b, larg, desvio, t, f = 1, passos = 7) {
     let p = a; for (let i = 1; i <= passos; i++) { const k = i / passos, s = desvio * Math.sin(k * Math.PI), q = i === passos ? b : a.map((v, n) => v + (b[n] - v) * k + (R() - .5) * s * (n === 2 ? .3 : 1)); this.risco(p, q, larg * 4, '#ffae22', .28 * f); this.risco(p, q, larg, '#ffe08a', f); p = q; }
   }
-  /** Punho Relâmpago: dedos, nós e pulso traçados por descargas douradas. */
+  /** Punho Relâmpago: esfera de eletricidade dourada, com descargas correndo pela superfície e escapando para fora. */
   punho(x, y, z, r, t) {
-    const P = (u, v, w = 0) => [x + u * r, y + v * r, z + w * r], d = r * .07, n = this.leve ? 2 : 3, L = (a, b, l = .05, q = d) => this.arco(a, b, l * r, q, t, .95, n);
-    for (let i = 0; i < 4; i++) { // quatro dedos dobrados: do nó até a ponta, largos e cheios de luz
-      const u = (i - 1.5) * .4, h = .52 - Math.abs(i - 1.4) * .08; this.risco(P(u, h - .08, .1), P(u, -.12, .1), r * .2, '#c9780c', .75); this.brilho(0, ...P(u, h, .05), r * .34, '#ffb52e', .8);
-      for (const q of [-.12, .12]) L(P(u + q, h, .05), P(u + q, -.2, -.05), .035); L(P(u - .12, h, .05), P(u + .12, h, .05), .05, d * .5); L(P(u - .12, -.2, -.05), P(u + .12, -.2, -.05), .035, d * .5);
-    }
-    this.risco(P(-.62, -.2, -.1), P(.12, -.4, -.1), r * .2, '#c9780c', .8); L(P(-.8, .08), P(-.6, -.24, -.1)); L(P(-.6, -.24, -.1), P(.16, -.42, -.12), .06); // polegar atravessado
-    this.risco(P(0, -.6, .15), P(0, -1.1, .15), r * .42, '#a85c08', .55); L(P(-.62, -.4), P(-.4, -1.2)); L(P(.68, -.3), P(.4, -1.2)); L(P(-.45, -.95), P(.45, -.85), .035, d * 2); // pulso
-    for (let i = [6, 3, 2][this.leve || 0]; i--;) { const g = R() * TAU, q = 1.2 + R() * 1; this.arco(P(Math.cos(g) * .6, Math.sin(g) * .45), P(Math.cos(g) * q, Math.sin(g) * q), r * .026, r * .34, t, .85, 4); }
-    this.brilho(0, x, y - r * .1, z + .1, r * 2, '#ff9d1a', .5 + R() * .12); this.luz(x, y, z, r * 6, '#ffc85a', .8 + R() * .5);
+    const pt = (g, h, q) => [x + Math.cos(g) * Math.cos(h) * r * q, y + Math.sin(h) * r * q, z - Math.sin(g) * Math.cos(h) * r * q * .5], m = [1, .6, .4][this.leve || 0], pulsa = 1 + Math.sin(t * 31) * .04;
+    this.volume(2, [x, y, z], r * .92 * pulsa, { giro: t * 7, a: .8, cor: '#d98a12', cor2: '#fff0a8', s: Math.floor(t * 9) * 1.3 });
+    for (let i = Math.ceil(8 * m); i--;) { const g = R() * TAU, h = (R() - .5) * 2.4, g2 = g + (R() - .5) * 2.6, h2 = h + (R() - .5) * 1.8; this.arco(pt(g, h, .92), pt(g2, h2, .92), r * .032, r * .5, t, .95, 5); }
+    for (let i = Math.ceil(6 * m); i--;) { const g = R() * TAU, h = (R() - .5) * 2.6, q = 1.4 + R() * .8; this.arco(pt(g, h, .85), pt(g + (R() - .5) * .6, h, q), r * .024, r * .45, t, .85, 5); }
+    this.brilho(0, x, y, z, r * .75, '#fff2b8', .75 + R() * .2); this.brilho(0, x, y, z + .1, r * 2.3, '#ff9d1a', .42 + R() * .12); this.luz(x, y, z, r * 6, '#ffc85a', .8 + R() * .5);
+  }
+  /** Espiral Gigante: roda de vento em pé, aberta no meio, com uma segunda roda girando ao contrário. */
+  gigante(x, y, z, r, giro, a = 1) {
+    const n = this.leve > 1 ? 2 : 4; for (let i = 0; i < n; i++) { const k = r * 1.3 * (1 - i * .12 * 4 / n); this.disco(1, [x, y, z + i * r * .09], [k, 0, k * .12], [0, k, k * .1], { giro: giro * (1 + i * .15), s: 11 + i * 4.1, a: a * (.95 - i * .12), cor: '#3fb4ff', cor2: '#eefbff' }); }
+    this.disco(1, [x, y, z + r * .4], [-r * .8, 0, 0], [0, r * .8, 0], { giro: giro * 1.3, s: 31, a: .55 * a, cor: '#7fd4ff', cor2: '#ffffff' });
+    this.brilho(4, x, y, z, r * 1.42, '#8fdcff', .45 * a, giro % 1); this.luz(x, y, z, r * 4, '#6fcaff', a);
+  }
+  /** Rocha solta no ar; brasa acende as rachaduras. */
+  rocha(x, y, z, r, giro, brasa = 0) {
+    const c = Math.cos(giro), s = Math.sin(giro), q = Math.cos(giro * .6 + 1), w = Math.sin(giro * .6 + 1); this.malha('rocha', PEDRA, [x, y, z], [c * r, 0, s * r], [s * w * r, q * r, -c * w * r], [-s * q * r, w * r, c * q * r], { s: 120, a: brasa * .8 });
+    if (brasa) this.luz(x, y - r, z, r * 4, '#e8b070', .5 * brasa);
   }
   /** Eletricidade correndo pelo corpo de quem foi agarrado. */
   descarga(x, y, z, alt, t) { for (let i = 0; i < 4; i++) this.arco([x + (R() - .5) * .5, y + alt * R(), z], [x + (R() - .5) * 1.5, y + alt * R(), z - .1], .02, .35, t, .9, 4); }
