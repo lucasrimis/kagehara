@@ -72,6 +72,18 @@ export class Leitor {
   }
 }
 
+/** Segundo leitor, no processador: lê só uma mão, nas imagens que chegam enquanto o principal está ocupado. */
+export class Apoio {
+  async iniciar() {
+    const tela = new OffscreenCanvas(480, 360); tela.getContext('2d').fillRect(0, 0, 480, 360); this.t = 0;
+    this.uma = await (await abrirModelos('CPU')).maos(1); this.uma.detectForVideo(tela, ++this.t); return this;
+  }
+  ler(img) {
+    const t0 = performance.now(), m = this.uma.detectForVideo(img, this.t = Math.max(this.t + 1, Math.round(t0)));
+    return { maos: { landmarks: m.landmarks, worldLandmarks: m.worldLandmarks }, total: performance.now() - t0 };
+  }
+}
+
 /** Tira o tremor quando o valor está quase parado e solta quando o movimento é rápido, para não atrasar. */
 export class Suave {
   constructor(base = 1.5, resposta = 12) { this.base = base; this.resposta = resposta; this.v = null; this.vel = 0; }
@@ -120,11 +132,50 @@ export class Rastreador {
       const w = new Worker(new URL('./rastreio-worker.js', import.meta.url));
       w.onerror = e => { w.terminate(); falha(e.message); };
       w.onmessage = ({ data }) => {
-        if (data.pronto) { this.w = w; w.onmessage = ev => { this.ocupado = false; if (!ev.data.erro) this.pronto = ev.data; else console.error(ev.data.erro); }; ok(); }
+        if (data.pronto) { this.w = w; w.onmessage = ev => { this.ocupado = false; if (!ev.data.erro) { this.pronto = ev.data; this.pronto.seq = this.enviado; } else console.error(ev.data.erro); }; ok(); }
         else { w.terminate(); falha(data.erro); }
       };
       w.postMessage({ iniciar: true, delegado, fraco: this.fraco });
     });
+  }
+  /**
+   * Reveza as imagens com um segundo leitor quando a leitura é lenta no processador e sobra núcleo.
+   * Compara o ritmo antes e depois, com a mão na câmera, e desliga o segundo leitor se ele não ajudar.
+   */
+  _apoiar(agora) {
+    const a = this.apoio; if (a?.fim || this.fraco || !this.w || (navigator.hardwareConcurrency || 1) < 6) return;
+    const mao = this.maos.length === 1 && !this.querDuas;
+    if (!a) {
+      if (!(mao && this.uma && this.motor === 'CPU' && this.ms > 50)) { this.lentoEm = null; return; }
+      this.lentoEm ??= agora; this.lentas = this.lentoEm === agora ? 0 : this.lentas; if (agora - this.lentoEm < 3000) return;
+      const p = this.apoio = { antes: this.lentas / (agora - this.lentoEm), novas: 0, tempo: 0 };
+      const w = new Worker(new URL('./rastreio-worker.js', import.meta.url)), fim = () => { w.terminate(); p.w = null; p.fim = true; };
+      w.onerror = fim;
+      w.onmessage = ({ data }) => {
+        if (data.erro) return fim();
+        if (data.pronto) { p.w = w; return; }
+        p.ocupado = false; if (p.env > (this.lidoSeq || 0)) p.pronto = { ...data, seq: p.env };
+      };
+      w.postMessage({ iniciar: true, apoio: true }); return;
+    }
+    if (!a.w) return;
+    if (!a.julgado && mao) { // só conta o tempo em que há uma mão
+      a.tempo += Math.min(200, agora - (a.visto ?? agora));
+      if (a.tempo > 5000) { a.julgado = true; a.depois = a.novas / a.tempo; if (a.depois < a.antes * 1.2) { a.w.terminate(); a.w = null; a.fim = true; return; } }
+    }
+    a.visto = agora;
+    const v = this.video, n = v.getVideoPlaybackQuality?.().totalVideoFrames;
+    if (mao && this.ocupado && !a.ocupado && v.readyState >= 2 && n !== this.imagem && agora - this.enviadoEm >= this.ms * .4) {
+      a.ocupado = true; a.env = this.seq = (this.seq || 0) + 1; this.imagem = n; this.enviadoEm = agora;
+      createImageBitmap(v).then(img => a.w ? a.w.postMessage({ img }, [img]) : img.close(), () => { a.ocupado = false; });
+    }
+  }
+  /** O segundo leitor só acompanha a mão já conhecida; perder a mão ou achar outra é decisão do principal. */
+  _doApoio() {
+    const a = this.apoio, r = a?.pronto; if (!r) return null; a.pronto = null;
+    const l = r.maos.landmarks[0], m = this.maos[0]; if (r.seq < (this.lidoSeq || 0) || !l || this.maos.length !== 1 || this.querDuas) return null;
+    const x = 1 - [0, 5, 9, 13, 17].reduce((s, k) => s + l[k].x, 0) / 5, y = [0, 5, 9, 13, 17].reduce((s, k) => s + l[k].y, 0) / 5;
+    return Math.hypot(x - m.x, y - m.y) < .3 ? { ...r, apoio: true } : null;
   }
   calibrar() { this.neutro = null; this.amostras = []; }
   /** Envia o quadro atual e devolve true quando há um resultado novo. */
@@ -136,14 +187,19 @@ export class Rastreador {
       const verCorpo = ++this.quadro >= (this.ms > 110 ? 9 : this.ms > 55 ? 6 : 3) && (!this.fraco || !this.neutro || agora - this.corpoEm > 300);
       if (verCorpo) { this.quadro = 0; this.corpoEm = agora; }
       if (this.w) {
-        this.ocupado = true;
+        this.ocupado = true; this.enviado = this.seq = (this.seq || 0) + 1; this.enviadoEm = agora; this.imagem = v.getVideoPlaybackQuality?.().totalVideoFrames;
         createImageBitmap(v).then(img => this.w.postMessage({ img, verCorpo, querDuas: this.querDuas }, [img]), () => { this.ocupado = false; });
       } else {
         this.pronto = this.leitor.ler(v, verCorpo, this.querDuas);
       }
     }
-    const r = this.pronto; if (!r) return false;
-    this.pronto = null; this.ms = r.ms; this.total = (this.total ?? r.total) + (r.total - (this.total ?? r.total)) * .15; this.motor = r.motor; this.uma = r.uma;
+    this._apoiar(agora);
+    let r = this.pronto; if (r) this.pronto = null; else if (!(r = this._doApoio())) return false;
+    if (r.seq < (this.lidoSeq || 0) && r.maos.landmarks.length < 2) { // o segundo leitor já trouxe uma imagem mais nova
+      this.ms = r.ms; if (r.corpo !== undefined) this._corpo(r.corpo); return false;
+    }
+    this.lidoSeq = r.seq || 0; this.lentas = (this.lentas || 0) + 1; if (this.apoio?.w && !this.apoio.julgado && this.maos.length === 1) this.apoio.novas++;
+    if (!r.apoio) this.ms = r.ms; this.total = (this.total ?? r.total) + (r.total - (this.total ?? r.total)) * .15; if (!r.apoio) { this.motor = r.motor; this.uma = r.uma; }
     const dt = this.lidoEm ? (agora - this.lidoEm) / 1000 : 1;
     if (this.lidoEm) this.intervalo += (Math.min(600, agora - this.lidoEm) - this.intervalo) * .2; this.lidoEm = agora;
     this.maos = this._firmar(lerMaos(r.maos, v.videoWidth / v.videoHeight, this.ultimas, Math.min(.33, .2 + dt * .8)), dt, agora);

@@ -194,7 +194,7 @@ if (new URLSearchParams(location.search).get('diag') === '1') {
     if (!camera || $('#hud').hidden) return;
     const n = $('#video').getVideoPlaybackQuality?.().totalVideoFrames, agora = performance.now(), hz = t0 && n !== undefined ? Math.round((n - n0) * 1000 / (agora - t0)) : '…'; n0 = n; t0 = agora;
     const r = rastreador, v = $('#video');
-    $('#medidor').textContent += ` · Câmera ${hz}/s ${v.videoWidth}×${v.videoHeight} · Leitura ${Math.round(r.total || 0)} ms (mão ${Math.round(r.ms || 0)}) ${r.motor || ''} ${r.uma ? '1' : '2'} · ${navigator.hardwareConcurrency || '?'} núcleos ${navigator.deviceMemory || '?'} GB${fraco ? ' fraco' : ''}`;
+    $('#medidor').textContent += ` · Câmera ${hz}/s ${v.videoWidth}×${v.videoHeight} · Leitura ${Math.round(r.total || 0)} ms (mão ${Math.round(r.ms || 0)}) ${r.motor || ''} ${r.uma ? '1' : '2'}${r.apoio?.w ? '+1' : ''} · ${navigator.hardwareConcurrency || '?'} núcleos ${navigator.deviceMemory || '?'} GB${fraco ? ' fraco' : ''}`;
   }, 1000);
 }
 let ult = performance.now();
