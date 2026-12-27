@@ -1,5 +1,5 @@
 // Câmera + MediaPipe. O vídeo é processado só neste computador.
-import { sinalDaMao } from './gestos.js';
+import { dedosEsticados, sinalDosDedos } from './gestos.js';
 const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODELOS = 'https://storage.googleapis.com/mediapipe-models';
 const LIGACOES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 13, 17, 0], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
@@ -50,22 +50,39 @@ export class Leitor {
   }
 }
 
-/** Converte o resultado bruto em mãos espelhadas, com sinal e tamanho. */
-export function lerMaos(r, aspecto = 4 / 3) {
-  return (r.landmarks || []).map((l, i) => {
+/** Tira o tremor quando o valor está quase parado e solta quando o movimento é rápido, para não atrasar. */
+export class Suave {
+  constructor(base = 1.5, resposta = 12) { this.base = base; this.resposta = resposta; this.v = null; this.vel = 0; }
+  passo(x, dt) {
+    if (this.v === null || dt > .6) { this.vel = 0; return this.v = x; }
+    const a = hz => 1 / (1 + 1 / (2 * Math.PI * hz * dt)); dt = Math.max(dt, .005);
+    this.vel += ((x - this.v) / dt - this.vel) * a(3);
+    return this.v += (x - this.v) * a(this.base + this.resposta * Math.abs(this.vel));
+  }
+}
+/** Converte o resultado bruto em mãos espelhadas, com sinal e tamanho. antes: mãos já conhecidas; cada uma continua em no máximo uma mão nova, a mais próxima. */
+export function lerMaos(r, aspecto = 4 / 3, antes = [], raio = .22) {
+  const maos = (r.landmarks || []).map((l, i) => {
     const pts = l.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
     const palma = [0, 5, 9, 13, 17];
-    return {
-      pts, sinal: sinalDaMao(r.worldLandmarks[i]),
+    const m = {
+      pts,
       x: palma.reduce((s, k) => s + pts[k].x, 0) / 5, y: palma.reduce((s, k) => s + pts[k].y, 0) / 5,
       tam: Math.max(Math.hypot((pts[9].x - pts[0].x) * aspecto, pts[9].y - pts[0].y),
         Math.hypot((pts[5].x - pts[17].x) * aspecto, pts[5].y - pts[17].y) * 1.35),
     };
-  }).sort((a, b) => a.x - b.x);
+    return m;
+  });
+  const pares = []; for (const m of maos) for (const a of antes) { const d = Math.hypot(a.x - m.x, a.y - m.y); if (d < raio) pares.push([d, m, a]); }
+  const usadas = new Set(); for (const [, m, a] of pares.sort((x, y) => x[0] - y[0])) if (!m.anterior && !usadas.has(a)) { m.anterior = a; usadas.add(a); }
+  maos.forEach((m, i) => { m.dedos = dedosEsticados(r.worldLandmarks[i], m.anterior?.dedos); m.sinal = sinalDosDedos(m.dedos); });
+  // a mesma mão às vezes é lida duas vezes, quase no mesmo lugar: vale só a que já era conhecida
+  if (maos.length > 1 && Math.hypot((maos[0].x - maos[1].x) * aspecto, maos[0].y - maos[1].y) < Math.max(maos[0].tam, maos[1].tam) * .35) maos.splice(maos[1].anterior && !maos[0].anterior ? 0 : 1, 1);
+  return maos.sort((a, b) => a.x - b.x);
 }
 
 export class Rastreador {
-  constructor(video, previa) { this.video = video; this.previa = previa; this.maos = []; this.corpo = null; this.neutro = null; this.amostras = []; this.quadro = 9; this.corpoEm = 0; this.ultimo = -1; this.intervalo = 60; this.querDuas = false; }
+  constructor(video, previa) { this.video = video; this.previa = previa; this.maos = []; this.corpo = null; this.neutro = null; this.amostras = []; this.quadro = 9; this.corpoEm = 0; this.ultimo = -1; this.intervalo = 60; this.querDuas = false; this.ultimas = []; this.fCorpo = [new Suave(2, 14), new Suave(2, 14)]; }
   async iniciar(aviso, celular = false, fraco = false) {
     this.fraco = fraco;
     aviso('Permita o uso da câmera…');
@@ -105,16 +122,38 @@ export class Rastreador {
     }
     const r = this.pronto; if (!r) return false;
     this.pronto = null; this.ms = r.ms;
+    const dt = this.lidoEm ? (agora - this.lidoEm) / 1000 : 1;
     if (this.lidoEm) this.intervalo += (Math.min(600, agora - this.lidoEm) - this.intervalo) * .2; this.lidoEm = agora;
-    this.maos = lerMaos(r.maos, v.videoWidth / v.videoHeight);
+    this.maos = this._firmar(lerMaos(r.maos, v.videoWidth / v.videoHeight, this.ultimas, Math.min(.33, .2 + dt * .8)), dt, agora);
     if (r.corpo !== undefined) this._corpo(r.corpo);
     this._previa();
     return true;
   }
+  /**
+   * Estabiliza as mãos e ignora as falsas: rosto ou fundo às vezes parecem mão por um instante.
+   * Uma mão nova só vale depois de continuar aparecendo; até lá, a mira fica com a mão já conhecida.
+   */
+  _firmar(maos, dt, agora) {
+    for (const m of maos) {
+      const a = m.anterior; delete m.anterior; m.em = agora;
+      m.f = a?.f || [new Suave(), new Suave()]; m.desde = a?.desde ?? agora; m.vistas = (a?.vistas || 0) + 1; m.certa = !!a?.certa;
+      if (a) a.trocada = true;
+      const dx = m.f[0].passo(m.x, dt) - m.x, dy = m.f[1].passo(m.y, dt) - m.y;
+      m.x += dx; m.y += dy; for (const p of m.pts) { p.x += dx; p.y += dy; }
+    }
+    const sumidas = this.ultimas.filter(a => !a.trocada && agora - a.em < (a.certa ? 450 : 200)), certa = [...maos, ...sumidas].find(m => m.certa);
+    for (const m of maos) if (!m.certa) {
+      const parecida = !certa || (m.tam > certa.tam * .45 && m.tam < certa.tam * 2.2); // mão de outra pessoa, ao fundo, é bem menor
+      m.certa = parecida && (certa ? m.vistas >= 3 || (m.vistas >= 2 && agora - m.desde >= 150) : m.vistas >= 2);
+    }
+    this.ultimas = [...maos, ...sumidas];
+    return maos.filter(m => m.certa);
+  }
   _corpo(l) {
     if (!l || (l[0].visibility ?? 1) < .5) { this.corpo = null; return; }
     const ombros = Math.max(.12, Math.abs(l[11].x - l[12].x));
-    const c = { x: 1 - l[0].x, y: l[0].y, ombros };
+    const agora = performance.now(), dt = this.corpoLido ? (agora - this.corpoLido) / 1000 : 1; this.corpoLido = agora;
+    const c = { x: this.fCorpo[0].passo(1 - l[0].x, dt), y: this.fCorpo[1].passo(l[0].y, dt), ombros };
     if (!this.neutro) {
       this.amostras.push(c);
       if (this.amostras.length >= 10) {

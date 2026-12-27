@@ -1,19 +1,24 @@
 // Interpretação de gestos: funções puras, sem câmera nem DOM.
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
 
-/** Quais dedos (indicador, médio, anelar, mínimo) estão esticados. */
-export function dedosEsticados(p) {
-  return [5, 9, 13, 17].map(m => {
+/**
+ * Quais dedos (indicador, médio, anelar, mínimo) estão esticados.
+ * Com a leitura anterior, o dedo só muda de estado quando a diferença é clara; assim o sinal não fica piscando.
+ */
+export function dedosEsticados(p, antes) {
+  return [5, 9, 13, 17].map((m, i) => {
+    const [minCos, minDist] = !antes ? [.5, 1.08] : antes[i] ? [.35, 1.03] : [.62, 1.12];
     const mcp = p[m], pip = p[m + 1], tip = p[m + 3];
     const a = [pip.x - mcp.x, pip.y - mcp.y, (pip.z || 0) - (mcp.z || 0)];
     const b = [tip.x - pip.x, tip.y - pip.y, (tip.z || 0) - (pip.z || 0)];
     const cos = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / ((Math.hypot(...a) * Math.hypot(...b)) || 1);
-    return cos > 0.5 && dist(p[0], tip) > dist(p[0], pip) * 1.08;
+    return cos > minCos && dist(p[0], tip) > dist(p[0], pip) * minDist;
   });
 }
 
 const SINAIS = { '0000': 'punho', '1111': 'palma', '1000': 'um', '1100': 'lamina', '1110': 'tres', '1001': 'chifre' };
-export const sinalDaMao = p => SINAIS[dedosEsticados(p).map(Number).join('')] || null;
+export const sinalDosDedos = d => SINAIS[d.map(Number).join('')] || null;
+export const sinalDaMao = p => sinalDosDedos(dedosEsticados(p));
 
 /** Mão sintética (21 pontos): usada nos ícones, no modo mouse e nos testes. */
 export function criarMao(dedos, polegar = false) {
