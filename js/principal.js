@@ -187,6 +187,16 @@ setInterval(() => { // ajuda a saber se a lentidão é do aparelho, da leitura d
   if ($('#hud').hidden || !(toque || camera || duelo.ativo)) return;
   por($('#medidor'), t('Tela {0}/s', Math.round(1000 / ritmo)) + (camera ? ' · ' + t('Mão {0}/s', Math.round(1000 / rastreador.intervalo)) : '') + (duelo.ativo ? ' · ' + t('Rede {0} ms', duelo.ping ?? '…') : ''));
 }, 1000);
+// ?diag=1 na página: separa a demora da leitura da falta de imagens da câmera (comum com pouca luz).
+if (new URLSearchParams(location.search).get('diag') === '1') {
+  let n0 = 0, t0 = 0;
+  setInterval(() => {
+    if (!camera || $('#hud').hidden) return;
+    const n = $('#video').getVideoPlaybackQuality?.().totalVideoFrames, agora = performance.now(), hz = t0 && n !== undefined ? Math.round((n - n0) * 1000 / (agora - t0)) : '…'; n0 = n; t0 = agora;
+    const r = rastreador, v = $('#video');
+    $('#medidor').textContent += ` · Câmera ${hz}/s ${v.videoWidth}×${v.videoHeight} · Leitura ${Math.round(r.total || 0)} ms (mão ${Math.round(r.ms || 0)}) ${r.motor || ''} ${r.uma ? '1' : '2'} · ${navigator.hardwareConcurrency || '?'} núcleos ${navigator.deviceMemory || '?'} GB${fraco ? ' fraco' : ''}`;
+  }, 1000);
+}
 let ult = performance.now();
 function quadro(agora) {
   const dt = (agora - ult) / 1000; ult = agora; vigiar(dt);

@@ -27,10 +27,10 @@ export class Leitor {
   async iniciar(delegado = 'GPU') {
     const tela = new OffscreenCanvas(480, 360); tela.getContext('2d').fillRect(0, 0, 480, 360);
     const medir = m => { const v = []; for (let i = 0; i < 6; i++) { const t0 = performance.now(); m.detectForVideo(tela, ++this.t); v.push(performance.now() - t0); } return v.slice(2).sort((a, b) => a - b)[1]; };
-    this.fab = await abrirModelos(delegado); this.duas = await this.fab.maos(2); let custo = medir(this.duas);
+    this.motor = delegado; this.fab = await abrirModelos(delegado); this.duas = await this.fab.maos(2); let custo = medir(this.duas);
     if (delegado === 'GPU' && custo > 70) { // em alguns celulares o processador é mais rápido que a placa de vídeo
       const fab = await abrirModelos('CPU'), m = await fab.maos(2), c = medir(m);
-      if (c < custo * .85) { this.duas.close(); this.duas = m; this.fab = fab; custo = c; } else m.close();
+      if (c < custo * .85) { this.duas.close(); this.duas = m; this.fab = fab; custo = c; this.motor = 'CPU'; } else m.close();
     }
     this.corpo = await this.fab.corpo(); this.corpo.detectForVideo(tela, ++this.t); this.media = custo;
     if (this.fraco) { this.uma = await this.fab.maos(1); this.uma.detectForVideo(tela, ++this.t); }
@@ -46,7 +46,7 @@ export class Leitor {
     else m = this.uma.detectForVideo(img, t);
     const ms = performance.now() - t0; this.media += (ms - this.media) * .1;
     const corpo = verCorpo ? this.corpo.detectForVideo(img, t).landmarks[0] || null : undefined;
-    return { maos: { landmarks: m.landmarks, worldLandmarks: m.worldLandmarks }, corpo, ms: this.media, total: performance.now() - t0 };
+    return { maos: { landmarks: m.landmarks, worldLandmarks: m.worldLandmarks }, corpo, ms: this.media, total: performance.now() - t0, motor: this.motor, uma: !!this.uma };
   }
 }
 
@@ -121,7 +121,7 @@ export class Rastreador {
       }
     }
     const r = this.pronto; if (!r) return false;
-    this.pronto = null; this.ms = r.ms;
+    this.pronto = null; this.ms = r.ms; this.total = (this.total ?? r.total) + (r.total - (this.total ?? r.total)) * .15; this.motor = r.motor; this.uma = r.uma;
     const dt = this.lidoEm ? (agora - this.lidoEm) / 1000 : 1;
     if (this.lidoEm) this.intervalo += (Math.min(600, agora - this.lidoEm) - this.intervalo) * .2; this.lidoEm = agora;
     this.maos = this._firmar(lerMaos(r.maos, v.videoWidth / v.videoHeight, this.ultimas, Math.min(.33, .2 + dt * .8)), dt, agora);
