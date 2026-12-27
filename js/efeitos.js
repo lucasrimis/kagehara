@@ -73,6 +73,10 @@ in vec3 vW,vL; in float vK; out vec4 o; uniform vec4 uC; uniform float uT,uK,uA,
 void main(){ vec3 V=normalize(vec3(uC.xy,0.)-vW), N=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(N,V)<0.) N=-N;
  if(uK>4.5){ float n=fbm(vec3(vL.x*2.2,vL.y*2.2-uT*5.,vL.z*3.+uS));
   if(uK<5.5){ float fio=pow(vK,5.), fr=pow(1.-abs(dot(N,V)),1.6); vec3 c=mix(uCor,uCor2,smoothstep(.35,.8,n+vK*.35)); c+=vec3(1.)*(fio*1.1+fr*.06)+uCor2*smoothstep(.6,.75,n)*.5; float a=clamp(.58+fio+fr*.08+n*.35,0.,1.)*uA; o=vec4(min(c,1.)*a,a); return; }
+  if(uK>6.5){ // vagalhão: água escura na base, clara e translúcida no alto, com espuma na crista
+   vec2 p=vec2(vW.x*.9, vK*2.6-uT*1.5); float m=nuv(p*vec2(1.6,.8)), e=nuv(vec2(vW.x*1.7,vK*4.-uT*2.6)+7.); vec3 M=normalize(N+vec3(m-.5,e-.5,m-e)*1.1), L=normalize(vec3(.42,.62,-.55)), S=normalize(vec3(.55,.3,.8));
+   float d=max(0.,dot(M,L)), sp=pow(max(0.,dot(reflect(-L,M),V)),24.), at=pow(max(0.,dot(-V,S)),2.); vec3 c=mix(vec3(.015,.13,.24),mix(uCor,uCor2,vK*.8),smoothstep(.0,.95,vK*.75+m*.35))*(.55+d*.7)+vec3(1.,.74,.45)*at*vK*.35+sp*.7;
+   float esp=smoothstep(.62,.95,vK+(e-.5)*.75)+smoothstep(.62,.8,nuv(vec2(vW.x*2.6,vK*1.5-uT*1.2)))*.45*vK+smoothstep(.16,.0,vK)*smoothstep(.4,.6,e)*.8; c=mix(c,vec3(.93,.98,1.),clamp(esp,0.,1.)*.92); float bo=smoothstep(1.,.8,abs(vL.x)); float a=.94*uA*bo; o=vec4(min(c,1.)*a,a); return; }
   float s=fbm(vec3(vL.x*7.,vL.y*3.-uT*2.5,vL.z*7.)), a=(smoothstep(.42,.75,s)*.8+exp(-vL.y*9.)*.55*smoothstep(0.,.07,vL.y)+exp(-pow((vL.y-.42)*7.,2.))*.25)*smoothstep(1.,.55,vL.y)*uA; vec3 c=mix(uCor,uCor2,s); a*=smoothstep(0.,.05,vL.y); o=vec4(min(c,1.)*a,a); return; }
  vec3 L=normalize(vec3(.42,.62,-.55)), L2=normalize(vec3(.55,.25,.8)); float d=max(0.,dot(N,L)), b=max(0.,dot(N,L2)), sp=pow(max(0.,dot(reflect(-L,N),V)),28.), fr=pow(1.-max(0.,dot(N,V)),3.); vec3 c;
  if(uK<.5){ vec3 r=reflect(-V,N); float e=n2(vL.xz*9.+vL.y*5.); vec3 amb=mix(vec3(.16,.13,.12),mix(vec3(.95,.66,.42),vec3(.42,.52,.66),smoothstep(0.,.7,r.y)),smoothstep(-.15,.12,r.y)); c=amb*(.62+e*.3)+vec3(1.,.9,.75)*(sp*1.3+d*.22)+fr*vec3(.9,.7,.5)*.5; }
@@ -104,9 +108,14 @@ const MALHAS = {
     for (let j = 0; j < ny; j++) { for (let i = 0; i < nx; i++) for (const k of [0, nz]) face(p(i, j, k), p(i + 1, j, k), p(i + 1, j + 1, k), p(i, j + 1, k)); for (let k = 0; k < nz; k++) for (const i of [0, nx]) face(p(i, j, k), p(i, j, k + 1), p(i, j + 1, k + 1), p(i, j + 1, k)); }
     for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) face(p(i, ny, k), p(i + 1, ny, k), p(i + 1, ny, k + 1), p(i, ny, k + 1)); return l;
   },
+  vaga() { // costas inclinadas, crista e a língua que se enrola para a frente (z)
+    const l = [], n = 64, perfil = [[0, -1.5, 0], [.1, -1.05, .1], [.3, -.62, .3], [.55, -.28, .55], [.8, -.02, .8], [.96, .2, .95], [1, .42, 1], [.94, .64, 1], [.78, .78, .9], [.62, .76, .8], [.5, .55, .6], [.3, .38, .35], [0, .4, .05]], m = perfil.length - 1;
+    const p = (i, j) => { const u = i / n * 2 - 1, k = (1 - u * u * .4) * (.9 + .1 * Math.sin(u * 17) * Math.sin(u * 6 + 1)), [y, z, w] = perfil[j]; return P4(u, y * k, z * k - u * u * 1.2 + Math.sin(u * 11) * .12, w); };
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) tri(l, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)); return l;
+  },
   onda() { const l = [], n = 40, m = 7, p = (i, j) => { const a = Math.PI * i / n, e = j / m; return P4(Math.cos(a) * Math.cos(e * 1.1), e, Math.sin(a) * Math.cos(e * 1.1)); }; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) tri(l, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)); return l; },
 };
-const ACO = 0, PANO = 1, PAPEL = 2, PEDRA = 3, DOBRA = 4, FIO = 5, ONDA = 6, MAX = 1500, N = 14;
+const ACO = 0, PANO = 1, PAPEL = 2, PEDRA = 3, DOBRA = 4, FIO = 5, ONDA = 6, AGUA = 7, MAX = 1500, N = 14;
 
 export class Efeitos {
   constructor() {
@@ -205,6 +214,30 @@ export class Efeitos {
   }
   onda(x, r, a) { this.malha('onda', ONDA, [x, 0, 0], [r, 0, 0], [0, Math.min(4.2, 1.6 + r * .16), 0], [0, 0, r], { a, cor: '#ff7f9c', cor2: '#ffe3f0' }); this.perto = Math.min(this.perto, r * .72); this.luz(x, .3, Math.max(1.2, r * .9), 5, '#ff9db4', a * .8); }
 
+  /** Vagalhão da Maré Alta. s = 1 vai para longe; s = -1 vem na direção do jogador. */
+  vaga(x, z, larg, alt, a, s = 1) {
+    this.malha('vaga', AGUA, [x, -.03, z], [larg, 0, 0], [0, alt, 0], [0, 0, alt * .62 * s], { a, cor: '#1f7fae', cor2: '#7fd6ea' });
+    for (let i = -3; i <= 3; i++) this.brilho(2, x + i * larg * .26, .15, z - .8 * s, .55 + alt * .2, '#dff4fb', .4 * a, (i + 3) / 7, .25); this.luz(x, .6, z, 6, '#7fd6ea', .7 * a);
+  }
+  /** Descarga quebrada entre dois pontos; muda de forma várias vezes por segundo. */
+  arco(a, b, larg, desvio, t, f = 1, passos = 7) {
+    let p = a; for (let i = 1; i <= passos; i++) { const k = i / passos, s = desvio * Math.sin(k * Math.PI), q = i === passos ? b : a.map((v, n) => v + (b[n] - v) * k + (R() - .5) * s * (n === 2 ? .3 : 1)); this.risco(p, q, larg * 4, '#ffae22', .28 * f); this.risco(p, q, larg, '#ffe08a', f); p = q; }
+  }
+  /** Punho Relâmpago: dedos, nós e pulso traçados por descargas douradas. */
+  punho(x, y, z, r, t) {
+    const P = (u, v, w = 0) => [x + u * r, y + v * r, z + w * r], d = r * .07, n = this.leve ? 2 : 3, L = (a, b, l = .05, q = d) => this.arco(a, b, l * r, q, t, .95, n);
+    for (let i = 0; i < 4; i++) { // quatro dedos dobrados: do nó até a ponta, largos e cheios de luz
+      const u = (i - 1.5) * .4, h = .52 - Math.abs(i - 1.4) * .08; this.risco(P(u, h - .08, .1), P(u, -.12, .1), r * .2, '#c9780c', .75); this.brilho(0, ...P(u, h, .05), r * .34, '#ffb52e', .8);
+      for (const q of [-.12, .12]) L(P(u + q, h, .05), P(u + q, -.2, -.05), .035); L(P(u - .12, h, .05), P(u + .12, h, .05), .05, d * .5); L(P(u - .12, -.2, -.05), P(u + .12, -.2, -.05), .035, d * .5);
+    }
+    this.risco(P(-.62, -.2, -.1), P(.12, -.4, -.1), r * .2, '#c9780c', .8); L(P(-.8, .08), P(-.6, -.24, -.1)); L(P(-.6, -.24, -.1), P(.16, -.42, -.12), .06); // polegar atravessado
+    this.risco(P(0, -.6, .15), P(0, -1.1, .15), r * .42, '#a85c08', .55); L(P(-.62, -.4), P(-.4, -1.2)); L(P(.68, -.3), P(.4, -1.2)); L(P(-.45, -.95), P(.45, -.85), .035, d * 2); // pulso
+    for (let i = [6, 3, 2][this.leve || 0]; i--;) { const g = R() * TAU, q = 1.2 + R() * 1; this.arco(P(Math.cos(g) * .6, Math.sin(g) * .45), P(Math.cos(g) * q, Math.sin(g) * q), r * .026, r * .34, t, .85, 4); }
+    this.brilho(0, x, y - r * .1, z + .1, r * 2, '#ff9d1a', .5 + R() * .12); this.luz(x, y, z, r * 6, '#ffc85a', .8 + R() * .5);
+  }
+  /** Eletricidade correndo pelo corpo de quem foi agarrado. */
+  descarga(x, y, z, alt, t) { for (let i = 0; i < 4; i++) this.arco([x + (R() - .5) * .5, y + alt * R(), z], [x + (R() - .5) * 1.5, y + alt * R(), z - .1], .02, .35, t, .9, 4); }
+
   /** Desenha tudo. Devolve a tela pronta para colar ou null se não há nada. */
   pintar(j) {
     const g = this.g; if (!this.ok || g.isContextLost()) return null;
@@ -222,7 +255,7 @@ export class Efeitos {
     const item = o => {
       uso(o.tipo === 'malha' ? this.prog.malha : o.tipo === 'disco' ? this.prog.disco : this._vol()); g.uniform3fv(u.uP, o.p); g.uniform1f(u.uA, o.a ?? 1); g.uniform1f(u.uS, o.s || 0); if (o.cor && u.uCor) g.uniform3fv(u.uCor, rgb(o.cor)); if (o.cor2 && u.uCor2) g.uniform3fv(u.uCor2, rgb(o.cor2));
       if (o.tipo === 'malha') { const m = this.malhas[o.n]; g.uniform3fv(u.uX, o.X); g.uniform3fv(u.uY, o.Y); g.uniform3fv(u.uZ, o.Z); g.uniform1f(u.uK, o.mat); g.uniform1f(u.uBate, o.bate || 0); g.bindVertexArray(m.a);
-        if (o.mat === FIO) { // só a face da frente: primeiro a profundidade, depois a cor
+        if (o.mat === FIO || o.mat === AGUA) { // só a face da frente: primeiro a profundidade, depois a cor
           g.depthMask(true); g.colorMask(false, false, false, false); g.drawArrays(g.TRIANGLES, 0, m.n); g.colorMask(true, true, true, true); g.depthMask(false); g.depthFunc(g.LEQUAL); g.drawArrays(g.TRIANGLES, 0, m.n); g.depthFunc(g.LESS);
           if (!this.solidos.length) { g.depthMask(true); g.clear(g.DEPTH_BUFFER_BIT); g.depthMask(false); } return;
         }

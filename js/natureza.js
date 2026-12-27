@@ -1,13 +1,13 @@
 // Naturezas do Kagehara: cada uma vence a próxima da roda e perde para a anterior.
 export const NATUREZAS = {
   fogo: { nome: 'Fogo', kanji: '炎', cor: '#e8641e', vence: 'vento', porque: 'O fogo consome o vento.' },
-  vento: { nome: 'Vento', kanji: '風', cor: '#1fa877', vence: 'pedra', porque: 'O vento desgasta a pedra.' },
-  pedra: { nome: 'Pedra', kanji: '岩', cor: '#8a6a45', vence: 'raio', porque: 'A pedra aterra o raio.' },
-  raio: { nome: 'Raio', kanji: '雷', cor: '#c99313', vence: 'mare', porque: 'O raio atravessa a maré.' },
-  mare: { nome: 'Maré', kanji: '潮', cor: '#2a7fb8', vence: 'fogo', porque: 'A maré apaga o fogo.' },
+  vento: { nome: 'Vento', kanji: '風', cor: '#1fa877', vence: 'raio', porque: 'O vento dispersa o raio.' },
+  raio: { nome: 'Raio', kanji: '雷', cor: '#c99313', vence: 'pedra', porque: 'O raio racha a terra.' },
+  pedra: { nome: 'Terra', kanji: '土', cor: '#8a6a45', vence: 'mare', porque: 'A terra absorve a água.' },
+  mare: { nome: 'Água', kanji: '水', cor: '#2a7fb8', vence: 'fogo', porque: 'A água apaga o fogo.' },
 };
 /** Natureza de cada poder. Armas ninja levam a natureza de quem as lança. */
-export const ELEMENTO = { brasa: 'fogo', fogo: 'fogo', semente: 'fogo', tufao: 'vento', espiral: 'vento', garcas: 'vento', garca: 'vento', raio: 'raio', muralha: 'pedra', lua: 'mare', repulsao: 'mare' };
+export const ELEMENTO = { brasa: 'fogo', fogo: 'fogo', semente: 'fogo', tufao: 'vento', espiral: 'vento', garcas: 'vento', garca: 'vento', raio: 'raio', punho: 'raio', muralha: 'pedra', lua: 'mare', repulsao: 'mare', mare: 'mare' };
 export const perdePara = n => Object.keys(NATUREZAS).find(k => NATUREZAS[k].vence === n);
 /** Força de um golpe da natureza a contra alguém da natureza d. */
 export const fator = (a, d) => !NATUREZAS[a] || !NATUREZAS[d] ? 1 : NATUREZAS[a].vence === d ? 1.4 : NATUREZAS[d].vence === a ? .7 : 1;

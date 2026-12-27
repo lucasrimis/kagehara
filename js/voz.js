@@ -6,7 +6,7 @@ const MODELOS = 'https://ccoreilly.github.io/vosk-browser/models/vosk-model-smal
 // completo: nomes inteiros, que valem antes mesmo de a pessoa terminar de falar.
 const FALAS = {
   pt: {
-    modelo: 'pt-0.3', frases: ['chácara espiral', 'espiral', 'repulsão celeste', 'repulsão', 'raio', 'celeste', 'tufão esmeralda', 'tufão', 'esmeralda', 'bola de fogo', 'bola', 'fogo', 'semente solar', 'semente', 'lua cortante', 'lua', 'mil garças', 'garças', 'papel bomba', 'bomba', 'estrela'],
+    modelo: 'pt-0.3', frases: ['chácara espiral', 'espiral', 'repulsão celeste', 'repulsão', 'raio', 'celeste', 'tufão esmeralda', 'tufão', 'esmeralda', 'bola de fogo', 'bola', 'fogo', 'semente solar', 'semente', 'lua cortante', 'lua', 'mil garças', 'garças', 'papel bomba', 'bomba', 'estrela', 'maré alta', 'maré', 'alta', 'punho relâmpago', 'punho', 'relâmpago'],
     comuns: 'chácara espero esperar esperando espiar a o e é de da do das dos em na no nas nos um uma que não sim eu você ele ela nós eles meu minha seu sua isso isto esse essa aqui ali lá agora hoje ontem amanhã já vou vai vamos foi ser está estou tem tenho ter fazer faz quero quer pode posso para pra por com sem mais menos muito pouco bem bom boa mal mas ou se como quando onde porque quem qual tudo nada todo toda gente casa dia noite hora tempo mãe pai irmão amigo olha vem sai pega deixa espera calma caramba nossa então assim também só até depois antes jogo jogar ganhei perdi cartão gato carro cara tão são mão pão chão banco mesa',
     comandos: [
   ['espiral', /\bespira(l|is)\b/],
@@ -14,30 +14,31 @@ const FALAS = {
   ['tufao', /\btufao\b|\besmeraldas?\b/],
   ['brasa', /\bbolas? de fogo\b|\bfogo\b/],
   ['semente', /\bsementes?\b|\bsolar\b/], ['lua', /\blua\b|\bcortantes?\b/], ['garcas', /\bgarcas?\b|\bgracas\b/],
+  ['mare', /\bmare\b/], ['punho', /\bpunhos?\b|\brelampagos?\b/],
   ['arma0', /\b(kunai|cunai|cunhai|kunais|cunais)\b/], ['arma1', /\b(shuriken|xuriken|churiquen|shurikens|estrela)\b/], ['arma2', /\b(bomba|papel)\b/],
     ],
-    completo: /ch[a-z]* espiral|repulsao celeste|tufao esmeralda|bola de fogo|semente solar|lua cortante|mil garcas|papel bomba/,
+    completo: /ch[a-z]* espiral|repulsao celeste|tufao esmeralda|bola de fogo|semente solar|lua cortante|mil garcas|papel bomba|mare alta|punho relampago/,
   },
   en: {
-    modelo: 'en-us-0.15', frases: ['fireball', 'fire ball', 'fire', 'ball', 'sun seed', 'sun', 'seed', 'moon blade', 'moon', 'blade', 'thousand cranes', 'thousand', 'cranes', 'emerald typhoon', 'emerald', 'typhoon', 'sky repulsion', 'sky', 'repulsion', 'spiral chakra', 'chakra spiral', 'spiral', 'chakra', 'paper bomb', 'paper', 'bomb', 'star'],
+    modelo: 'en-us-0.15', frases: ['fireball', 'fire ball', 'fire', 'ball', 'sun seed', 'sun', 'seed', 'moon blade', 'moon', 'blade', 'thousand cranes', 'thousand', 'cranes', 'emerald typhoon', 'emerald', 'typhoon', 'sky repulsion', 'sky', 'repulsion', 'spiral chakra', 'chakra spiral', 'spiral', 'chakra', 'paper bomb', 'paper', 'bomb', 'star', 'great wave', 'great', 'wave', 'lightning fist', 'lightning', 'fist'],
     comuns: 'the a an and or but if so i you he she it we they me him her us them my your his our their this that these those is are was were be been am do does did done have has had can could will would should may might must not no yes okay oh hey hello hi what when where why who how which all some any many much more most less very really just only also too again now then here there today tomorrow yesterday day night morning time year week go going went come came get got give take make made see saw look looking say said tell know think want need like love wait stop start play playing game win won lost lose good bad great nice cool big small little new old one two three four five six seven eight nine ten for from with without of to in on at by up down out off over under into about after before house home car dog cat man woman people friend mother father brother sister water food phone door hand hands head son some sons see seat seed soon noon room mood fall call wall tall blue play played red white black far fur fired five fine call stone start stars',
     comandos: [
-      ['espiral', /\bspiral\b/], ['repulsao', /\brepulsion\b/], ['tufao', /\btyphoon\b|\bemerald\b/], ['brasa', /\bfire ?ball\b/], ['semente', /\bsun seed\b/], ['lua', /\bmoon blade\b/], ['garcas', /\bcranes\b/],
+      ['espiral', /\bspiral\b/], ['repulsao', /\brepulsion\b/], ['tufao', /\btyphoon\b|\bemerald\b/], ['brasa', /\bfire ?ball\b/], ['semente', /\bsun seed\b/], ['lua', /\bmoon blade\b/], ['garcas', /\bcranes\b/], ['mare', /\bgreat wave\b/], ['punho', /\blightning fist\b/],
       ['arma0', /\bkunai\b/], ['arma1', /\bshuriken\b|\bstar\b/], ['arma2', /\bpaper bomb\b|\bbomb\b/],
     ],
-    completo: /spiral chakra|chakra spiral|sky repulsion|emerald typhoon|fire ?ball|sun seed|moon blade|thousand cranes|paper bomb/,
+    completo: /spiral chakra|chakra spiral|sky repulsion|emerald typhoon|fire ?ball|sun seed|moon blade|thousand cranes|paper bomb|great wave|lightning fist/,
   },
   de: {
-    modelo: 'de-0.15', frases: ['feuerball', 'feuer ball', 'feuer', 'ball', 'sonnen samen', 'sonnen', 'samen', 'mond klinge', 'mond', 'klinge', 'tausend kraniche', 'tausend', 'kraniche', 'smaragd taifun', 'smaragd', 'taifun', 'himmels stoß', 'himmels', 'stoß', 'spiral chakra', 'chakra spirale', 'spirale', 'spiral', 'chakra', 'papier bombe', 'papier', 'bombe', 'stern'],
+    modelo: 'de-0.15', frases: ['feuerball', 'feuer ball', 'feuer', 'ball', 'sonnen samen', 'sonnen', 'samen', 'mond klinge', 'mond', 'klinge', 'tausend kraniche', 'tausend', 'kraniche', 'smaragd taifun', 'smaragd', 'taifun', 'himmels stoß', 'himmels', 'stoß', 'spiral chakra', 'chakra spirale', 'spirale', 'spiral', 'chakra', 'papier bombe', 'papier', 'bombe', 'stern', 'sturm flut', 'sturm', 'flut', 'blitz faust', 'blitz', 'faust'],
     comuns: 'der die das ein eine einen und oder aber wenn weil dass ich du er sie es wir ihr mich dich ihn uns euch mein dein sein unser ist sind war waren bin bist habe hast hat haben hatte kann kannst können will willst wollen soll muss müssen darf nicht kein keine ja nein okay hallo hey was wann wo warum wer wie welche alle alles etwas nichts viel viele mehr wenig sehr nur auch schon noch wieder jetzt dann hier dort da heute morgen gestern tag nacht zeit jahr woche gehen geht ging komm kommen kommt machen macht gemacht sehen sieh schau sagen sagt gesagt wissen weiß denken glaube brauche mag liebe warte warten stopp start spiel spielen spielt gewonnen verloren gut schlecht toll schön groß klein neu alt eins zwei drei vier fünf sechs sieben acht neun zehn für von mit ohne zu in im an am auf aus bei bis nach vor über unter um durch haus auto hund katze mann frau leute freund mutter vater bruder schwester wasser essen handy tür hand hände kopf himmel sonne sommer montag sonntag groß bloß los fall fallen bald feier teuer steuer kling klingel gern gestern',
     comandos: [
-      ['espiral', /\bspirale?\b/], ['repulsao', /\bhimmels ?sto(ß|ss)(?![a-zß])/], ['tufao', /\btaifun\b|\bsmaragd\b/], ['brasa', /\bfeuer ?ball\b/], ['semente', /\bsonnen ?samen\b/], ['lua', /\bmond ?klinge\b/], ['garcas', /\bkraniche\b/],
+      ['espiral', /\bspirale?\b/], ['repulsao', /\bhimmels ?sto(ß|ss)(?![a-zß])/], ['tufao', /\btaifun\b|\bsmaragd\b/], ['brasa', /\bfeuer ?ball\b/], ['semente', /\bsonnen ?samen\b/], ['lua', /\bmond ?klinge\b/], ['garcas', /\bkraniche\b/], ['mare', /\bsturm ?flut\b/], ['punho', /\bblitz ?faust\b/],
       ['arma0', /\bkunai\b/], ['arma1', /\bshuriken\b|\bstern\b/], ['arma2', /\bpapier ?bombe\b|\bbombe\b/],
     ],
-    completo: /spiral chakra|chakra spirale|himmels ?sto(ß|ss)|smaragd ?taifun|feuer ?ball|sonnen ?samen|mond ?klinge|tausend kraniche|papier ?bombe/,
+    completo: /spiral chakra|chakra spirale|himmels ?sto(ß|ss)|smaragd ?taifun|feuer ?ball|sonnen ?samen|mond ?klinge|tausend kraniche|papier ?bombe|sturm ?flut|blitz ?faust/,
   },
 };
-const juntar = s => idioma === 'de' ? s.replace(/\b(sonnen|mond|himmels|papier|smaragd|spiral|feuer) (samen|klinge|stoß|bombe|taifun|chakra|ball)(?![a-zß])/g, '$1$2') : idioma === 'pt' ? s.replaceAll('chácara', 'chakra') : s; // o reconhecedor separa ou troca algumas palavras
+const juntar = s => idioma === 'de' ? s.replace(/\b(sonnen|mond|himmels|papier|smaragd|spiral|feuer|sturm|blitz) (flut|faust|samen|klinge|stoß|bombe|taifun|chakra|ball)(?![a-zß])/g, '$1$2') : idioma === 'pt' ? s.replaceAll('chácara', 'chakra') : s; // o reconhecedor separa ou troca algumas palavras
 export const normalizar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** Último comando falado na frase, ou null. */
 export function interpretar(texto, F = FALAS[idioma]) {

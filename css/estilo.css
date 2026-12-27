@@ -74,3 +74,9 @@ body:not(.toque) .so-toque, body.toque .so-tecla { display: none !important; } #
 #tecnicas li.minha { box-shadow: inset 0 0 0 2px var(--cor); } #tecnicas li.minha .custo { white-space: nowrap; } #tecnicas li.minha .custo::after { content: "▼"; font-size: 9px; margin-left: 2px; }
 .toque #minhaNatureza { font-size: 14px; }
 @media (max-height: 500px), (max-width: 800px) { #natureza > p { font-size: 13px; line-height: 1.3; } #natureza h2 { font-size: 26px; } #naturezas { gap: 6px; } #naturezas button { padding: 7px 8px; gap: 3px; } #naturezas i { font-size: 27px; } #naturezas b { font-size: 18px; } #naturezas span { font-size: 11.5px; } #naturezas small { font-size: 11.5px; } }
+
+/* Onze poderes: a lista fica mais baixa e, em janela estreita, sobe para não encostar nas armas */
+body:not(.toque) #tecnicas { gap: 3px; } body:not(.toque) #tecnicas li { padding-block: 2px; }
+@media (max-height: 760px) { body:not(.toque) #tecnicas { width: 250px; gap: 2px; } body:not(.toque) #tecnicas li { grid-template-columns: 1fr auto auto; gap: 0 8px; align-items: center; padding-block: 3px; } body:not(.toque) #tecnicas .como:not(.cam) { grid-column: 2; grid-row: 1; white-space: nowrap; } body:not(.toque) #tecnicas b { grid-column: 1; grid-row: 1; white-space: nowrap; } body:not(.toque) #tecnicas .custo { grid-column: 3; grid-row: 1; min-width: 28px; text-align: right; } body:not(.toque) #tecnicas .como.cam { grid-column: 1 / -1; } body:not(.toque) #tecnicas .como img { height: 24px; } }
+@media (max-width: 860px) { body:not(.toque) #tecnicas { bottom: 128px; } }
+@media (max-height: 420px) { .toque #tecnicas { gap: 3px 5px; } .toque #tecnicas li { min-height: 0; padding: 2px 5px; font-size: 10.5px; } .toque:not(.camera) #tecnicas li { min-height: 38px; } .toque #tecnicas b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .toque #tecnicas li.minha .custo::after { font-size: 7px; margin-left: 1px; } }
