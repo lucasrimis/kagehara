@@ -13,6 +13,8 @@ const telas = ['inicio', 'modos', 'online', 'pausa', 'fim'];
 const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('#hud').hidden = !!id && id !== 'pausa'; if (id) $('#' + id).querySelector('button')?.focus(); };
 // Celular e tablet: toque no lugar de mouse e teclado.
 const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
+// Celular com pouca memória ou poucos núcleos já começa no modo mais leve. ?fraco=1 na página força, para testar.
+const memoria = navigator.deviceMemory || 8, fraco = new URLSearchParams(location.search).get('fraco') === '1' || (toque && (memoria <= 4 || (navigator.hardwareConcurrency || 8) <= 4));
 const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', muralha: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
 const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', muralha: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
 const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas 1, 4, 5, 6, 7, 8 e 9');
@@ -148,7 +150,7 @@ const voz = new Voz(id => { if (!jogo.ativo()) return; id.startsWith('arma') ? j
 
 $('#comCamera').onclick = async () => {
   som.iniciar(); const b = $('#comCamera'), st = $('#estado'); b.disabled = true; st.className = '';
-  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = t(s), toque); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
+  try { rastreador = new Rastreador($('#video'), $('#previa')); await rastreador.iniciar(s => st.textContent = t(s), toque, fraco); camera = true; jogo.entrada.camera = true; jogo.ajustar(); document.body.classList.add('camera'); if (toque) som.ajustarVolume(.2); voz.iniciar(toque); st.textContent = ''; aposEntrada(); }
   catch (e) {
     console.error(e); rastreador?.stream?.getTracks().forEach(t => t.stop()); rastreador = null; st.className = 'erro';
     st.textContent = t({ NotAllowedError: 'A câmera foi bloqueada. Permita a câmera nas configurações do site, na barra de endereço, e tente de novo.', NotFoundError: 'Nenhuma câmera encontrada. Conecte uma ou jogue sem câmera.', NotReadableError: 'A câmera está em uso por outro programa. Feche-o e tente de novo.' }[e.name] || 'Não consegui carregar o reconhecimento. Verifique a internet e tente de novo.');
@@ -165,6 +167,7 @@ document.fonts.load('40px "Yuji Boku"', 'Aãç炎岩雷陽月鶴蛾戦嵐波渦'
 let ritmo = 16, lentoPor = 0;
 const usarLeve = n => { jogo.leve = n; jogo.ajustar(); try { localStorage.setItem('kagehara-leve', n); } catch { /* sem armazenamento */ } };
 try { const n = +localStorage.getItem('kagehara-leve'); if (n === 1 || n === 2) usarLeve(n); } catch { /* sem armazenamento */ }
+if (fraco && !jogo.leve) { jogo.leve = memoria <= 2 ? 2 : 1; jogo.ajustar(); }
 function vigiar(dt) {
   if (dt > .5 || document.hidden) return; ritmo += (dt * 1000 - ritmo) * .05;
   if (!jogo.ativo() || (jogo.leve || 0) > 1) { lentoPor = 0; return; }
@@ -183,5 +186,5 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 jogo.entrada.toque = toque; if (toque) $('#comMouse').textContent = t('Jogar com toques na tela');
-mostrar('inicio'); requestAnimationFrame(quadro); prepararCla();
+mostrar('inicio'); requestAnimationFrame(quadro); prepararCla(toque || fraco ? 1 : 1.5);
 window.kagehara = { get rastreador() { return rastreador; }, jogo, motor, voz, gesto, rede, duelo };

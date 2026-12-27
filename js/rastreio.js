@@ -22,7 +22,8 @@ async function abrirModelos(delegado) {
  * quando a leitura demora, um leitor de uma mão só assume, e a segunda é procurada de vez em quando.
  */
 export class Leitor {
-  constructor() { this.n = 0; this.juntas = 0; this.media = 0; this.t = 0; }
+  /** fraco: o leitor de uma mão assume desde o início, e a segunda mão é procurada com mais folga. */
+  constructor(fraco = false) { this.fraco = fraco; this.n = 0; this.juntas = 0; this.media = 0; this.t = 0; this.busca = 0; this.buscaEm = 0; }
   async iniciar(delegado = 'GPU') {
     const tela = new OffscreenCanvas(480, 360); tela.getContext('2d').fillRect(0, 0, 480, 360);
     const medir = m => { const v = []; for (let i = 0; i < 6; i++) { const t0 = performance.now(); m.detectForVideo(tela, ++this.t); v.push(performance.now() - t0); } return v.slice(2).sort((a, b) => a - b)[1]; };
@@ -31,13 +32,17 @@ export class Leitor {
       const fab = await abrirModelos('CPU'), m = await fab.maos(2), c = medir(m);
       if (c < custo * .85) { this.duas.close(); this.duas = m; this.fab = fab; custo = c; } else m.close();
     }
-    this.corpo = await this.fab.corpo(); this.corpo.detectForVideo(tela, ++this.t); this.media = custo; return this;
+    this.corpo = await this.fab.corpo(); this.corpo.detectForVideo(tela, ++this.t); this.media = custo;
+    if (this.fraco) { this.uma = await this.fab.maos(1); this.uma.detectForVideo(tela, ++this.t); }
+    return this;
   }
   ler(img, verCorpo, querDuas) {
     const t0 = performance.now(), t = this.t = Math.max(this.t + 1, Math.round(t0)); this.n++;
     if (this.media > 45 && !this.uma && !this.abrindo) this.abrindo = this.fab.maos(1).then(m => { this.uma = m; }, () => {});
+    // no aparelho fraco, a busca não cai no mesmo quadro da leitura do corpo, para a mira não engasgar
+    const buscar = this.fraco ? !verCorpo && this.n - this.busca >= 6 && t0 - this.buscaEm > 400 : this.n % 6 === 0;
     let m;
-    if (!this.uma || querDuas || this.juntas > 0 || this.n % 6 === 0) { m = this.duas.detectForVideo(img, t); this.juntas = m.landmarks.length > 1 ? 8 : this.juntas - 1; if (this.uma && !m.landmarks.length) m = this.uma.detectForVideo(img, t); }
+    if (!this.uma || querDuas || this.juntas > 0 || buscar) { this.busca = this.n; this.buscaEm = t0; m = this.duas.detectForVideo(img, t); this.juntas = m.landmarks.length > 1 ? 8 : this.juntas - 1; if (this.uma && !m.landmarks.length) m = this.uma.detectForVideo(img, t); }
     else m = this.uma.detectForVideo(img, t);
     const ms = performance.now() - t0; this.media += (ms - this.media) * .1;
     const corpo = verCorpo ? this.corpo.detectForVideo(img, t).landmarks[0] || null : undefined;
@@ -60,14 +65,15 @@ export function lerMaos(r, aspecto = 4 / 3) {
 }
 
 export class Rastreador {
-  constructor(video, previa) { this.video = video; this.previa = previa; this.maos = []; this.corpo = null; this.neutro = null; this.amostras = []; this.quadro = 0; this.ultimo = -1; this.intervalo = 60; this.querDuas = false; }
-  async iniciar(aviso, celular = false) {
+  constructor(video, previa) { this.video = video; this.previa = previa; this.maos = []; this.corpo = null; this.neutro = null; this.amostras = []; this.quadro = 9; this.corpoEm = 0; this.ultimo = -1; this.intervalo = 60; this.querDuas = false; }
+  async iniciar(aviso, celular = false, fraco = false) {
+    this.fraco = fraco;
     aviso('Permita o uso da câmera…');
     this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: celular ? 480 : 640, height: celular ? 360 : 480, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false });
     this.video.srcObject = this.stream; await this.video.play();
     aviso('Carregando o reconhecimento de movimento…');
     try { await this._worker('GPU'); }
-    catch (e) { console.warn('Worker indisponível; usando a thread principal.', e); this.leitor = await new Leitor().iniciar(); }
+    catch (e) { console.warn('Worker indisponível; usando a thread principal.', e); this.leitor = await new Leitor(fraco).iniciar(); }
     aviso('Aquecendo… quase lá.');
   }
   _worker(delegado) {
@@ -78,7 +84,7 @@ export class Rastreador {
         if (data.pronto) { this.w = w; w.onmessage = ev => { this.ocupado = false; if (!ev.data.erro) this.pronto = ev.data; else console.error(ev.data.erro); }; ok(); }
         else { w.terminate(); falha(data.erro); }
       };
-      w.postMessage({ iniciar: true, delegado });
+      w.postMessage({ iniciar: true, delegado, fraco: this.fraco });
     });
   }
   calibrar() { this.neutro = null; this.amostras = []; }
@@ -87,7 +93,9 @@ export class Rastreador {
     const v = this.video;
     if (v.readyState >= 2 && v.currentTime !== this.ultimo && !this.ocupado) {
       this.ultimo = v.currentTime;
-      const verCorpo = this.quadro++ % (this.ms > 110 ? 9 : this.ms > 55 ? 6 : 3) === 0; // o corpo pode ser lido menos vezes que a mão
+      // o corpo pode ser lido menos vezes que a mão; no aparelho fraco, também há um intervalo mínimo depois de calibrado
+      const verCorpo = ++this.quadro >= (this.ms > 110 ? 9 : this.ms > 55 ? 6 : 3) && (!this.fraco || !this.neutro || agora - this.corpoEm > 300);
+      if (verCorpo) { this.quadro = 0; this.corpoEm = agora; }
       if (this.w) {
         this.ocupado = true;
         createImageBitmap(v).then(img => this.w.postMessage({ img, verCorpo, querDuas: this.querDuas }, [img]), () => { this.ocupado = false; });

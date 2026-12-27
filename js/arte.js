@@ -320,25 +320,28 @@ function pintarInimigo(c, e, t) {
   }
 }
 /* Poses pintadas uma única vez e guardadas: na luta, mostrar um inimigo custa só uma imagem. */
-const POSES_CLA = { correr: 8, parado: 4, preparar: 2, golpe: 1 }, ESCALA = 1.5, quadros = new Map();
-function quadroPintado(tipo, pose, k, branco) {
-  const ch = tipo + pose + k + (branco ? 'b' : ''); let q = quadros.get(ch); if (q) return q;
-  if (branco) { const base = quadroPintado(tipo, pose, k); q = sprite(base.width, base.height, c => { c.drawImage(base, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,252,240,.82)'; c.fillRect(0, 0, base.width, base.height); }); }
-  else {
-    const f = k / POSES_CLA[pose] * TAU, seed = { batedor: 1, atirador: 2, bruto: 3, mestre: 4, rival: 5 }[tipo];
-    q = sprite(440 * ESCALA, 370 * ESCALA, c => { c.setTransform(ESCALA, 0, 0, ESCALA, 220 * ESCALA, 340 * ESCALA); desenharInimigo(c, { tipo, id: seed, fase: f, estado: pose, flash: 0 }, f / 5); });
-  }
+const POSES_CLA = { correr: 8, parado: 4, preparar: 2, golpe: 1 }, quadros = new Map(); let ESCALA = 1.5, claro = null;
+function quadroPintado(tipo, pose, k) {
+  const ch = tipo + pose + k; let q = quadros.get(ch); if (q) return q;
+  const f = k / POSES_CLA[pose] * TAU, seed = { batedor: 1, atirador: 2, bruto: 3, mestre: 4, rival: 5 }[tipo];
+  q = sprite(440 * ESCALA, 370 * ESCALA, c => { c.setTransform(ESCALA, 0, 0, ESCALA, 220 * ESCALA, 340 * ESCALA); desenharInimigo(c, { tipo, id: seed, fase: f, estado: pose, flash: 0 }, f / 5); });
   quadros.set(ch, q); return q;
+}
+/** Clarão do golpe: feito na hora, em uma única tela reaproveitada, em vez de guardar uma cópia clara de cada pose. */
+function clarear(q) {
+  claro ||= sprite(q.width, q.height, () => {}); const c = claro.getContext('2d');
+  c.globalCompositeOperation = 'copy'; c.drawImage(q, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,252,240,.82)'; c.fillRect(0, 0, q.width, q.height); return claro;
 }
 /** Desenha o inimigo com os pés na origem, a partir das poses prontas. */
 export function mostrarInimigo(c, e, t) {
   const pose = POSES_CLA[e.estado] ? e.estado : 'parado', n = POSES_CLA[pose], volta = pose === 'correr' ? e.fase / TAU : t * (pose === 'preparar' ? 3 : 1.1) + e.id * .37;
-  c.drawImage(quadroPintado(e.tipo, pose, Math.floor((volta - Math.floor(volta)) * n) % n, e.flash > 0), -220, -340, 440, 370);
+  const q = quadroPintado(e.tipo, pose, Math.floor((volta - Math.floor(volta)) * n) % n); c.drawImage(e.flash > 0 ? clarear(q) : q, -220, -340, 440, 370);
 }
 /** Pinta as poses aos poucos enquanto o menu está aberto. */
-export function prepararCla() {
+export function prepararCla(escala = 1.5) {
+  ESCALA = escala;
   const fila = []; for (const tipo of ['batedor', 'atirador', 'bruto', 'mestre', 'rival']) for (const pose in POSES_CLA) for (let k = 0; k < POSES_CLA[pose]; k++) fila.push([tipo, pose, k]);
-  const passo = () => { const q = fila.shift(); if (!q) return; quadroPintado(...q); quadroPintado(...q, true); setTimeout(passo, 25); }; setTimeout(passo, 300);
+  const passo = () => { const q = fila.shift(); if (!q) return; quadroPintado(...q); setTimeout(passo, 25); }; setTimeout(passo, 300);
 }
 let bonecoPronto = {};
 export function desenharBoneco(c, e) {

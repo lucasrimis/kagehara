@@ -4,7 +4,7 @@ onmessage = async ({ data }) => {
   try {
     if (data.iniciar) {
       const { Leitor } = await import('./rastreio.js');
-      leitor = await new Leitor().iniciar(data.delegado);
+      leitor = await new Leitor(data.fraco).iniciar(data.delegado);
       return postMessage({ pronto: true });
     }
     const r = leitor.ler(data.img, data.verCorpo, data.querDuas);
