@@ -1,7 +1,7 @@
 # Servidor local do jogo (somente este computador). Feche a janela para encerrar.
 param([int]$Porta = 8123, [switch]$Abrir)
 $raiz = [IO.Path]::GetFullPath($PSScriptRoot)
-$tipos = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml' }
+$tipos = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml'; '.mp3'='audio/mpeg' }
 $url = "http://localhost:$Porta/"
 $srv = New-Object Net.HttpListener
 $srv.Prefixes.Add($url)

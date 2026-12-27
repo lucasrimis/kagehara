@@ -6,10 +6,11 @@ import { Voz } from './voz.js';
 import { Som } from './som.js';
 import { Rede, explicar, limparCodigo } from './rede.js';
 import { Duelo } from './duelo.js';
+import { NATUREZAS, ELEMENTO, perdePara, guardar } from './natureza.js';
 import { t, idioma, local, traduzirPagina, trocarIdioma } from './idioma.js';
 traduzirPagina();
 const $ = s => document.querySelector(s), som = new Som(), motor = new MotorGestos();
-const telas = ['inicio', 'modos', 'online', 'pausa', 'fim'];
+const telas = ['inicio', 'modos', 'natureza', 'online', 'pausa', 'fim'];
 const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('#hud').hidden = !!id && id !== 'pausa'; if (id) $('#' + id).querySelector('button')?.focus(); };
 // Celular e tablet: toque no lugar de mouse e teclado.
 const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
@@ -43,7 +44,7 @@ function hud() {
   por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : t('Onda {0} de 5', jogo.onda)); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
   for (const li of el.tecs) {
-    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < TECNICAS[id].custo);
+    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < jogo.custo(id)); li.classList.toggle('minha', ELEMENTO[id] === jogo.natureza); por(li.querySelector('.custo'), String(jogo.custo(id)));
     if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } for (const q of ['img', '.ges i']) li.querySelectorAll(q).forEach((im, i) => im.classList.toggle('feito', i < n)); }
   }
   const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), t(ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa')); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
@@ -106,6 +107,14 @@ async function manterAcesa() { try { if (!acesa || acesa.released) acesa = await
 
 let antes = null;
 function pausar() { $('#avisoPausa').hidden = !duelo.ativo; if (duelo.ativo) { if (jogo.modo === 'duelo') mostrar($('#pausa').hidden ? 'pausa' : null); return; } if (jogo.ativo()) { antes = jogo.modo; jogo.modo = 'pausa'; som.tensao = 0; mostrar('pausa'); } else if (jogo.modo === 'pausa') { jogo.modo = antes; som.tensao = 1; mostrar(null); } }
+/* Natureza: escolhida antes de cada combate e de cada duelo */
+let depoisDaNatureza = null;
+const SEUS = n => Object.keys(TECNICAS).filter(id => ELEMENTO[id] === n).map(id => t(TECNICAS[id].nome)).join(', ');
+$('#naturezas').innerHTML = Object.entries(NATUREZAS).map(([id, N]) => `<li><button data-n="${id}" style="--cor:${N.cor}"><i aria-hidden="true">${N.kanji}</i><b>${t(N.nome)}</b><span>${SEUS(id)}</span><small>${t('Vence {0}', t(NATUREZAS[N.vence].nome))}<br>${t('Perde para {0}', t(NATUREZAS[perdePara(id)].nome))}</small></button></li>`).join('');
+const marcarNatureza = () => { for (const b of document.querySelectorAll('#naturezas button')) b.setAttribute('aria-pressed', b.dataset.n === jogo.natureza); const N = NATUREZAS[jogo.natureza], h = $('#minhaNatureza'); h.style.setProperty('--cor', N.cor); h.innerHTML = `<i aria-hidden="true">${N.kanji}</i>${t(N.nome)}`; };
+const escolherNatureza = f => { depoisDaNatureza = f; marcarNatureza(); mostrar('natureza'); };
+for (const b of document.querySelectorAll('#naturezas button')) b.onclick = () => { jogo.natureza = b.dataset.n; guardar(jogo.natureza); marcarNatureza(); som.tocar('selo'); depoisDaNatureza?.(); };
+$('#voltarNatureza').onclick = () => mostrar('modos'); marcarNatureza();
 const comecar = modo => { telaCheia(); manterAcesa(); motor.zerar(); mostrar(null); jogo.comecar(modo); };
 /* Duelo online */
 const rede = new Rede({
@@ -122,7 +131,7 @@ const erroSala = x => { const s = $('#estadoSala'); s.className = 'erro'; s.text
 function sairDuelo() { duelo.encerrar(); rede.fechar(); jogo.zerar(); som.tensao = 0; $('#deNovo').textContent = t('Lutar de novo'); $('#deNovo').disabled = false; }
 function irOnline() { $('#escolha').hidden = false; $('#sala').hidden = true; avisoSala(''); mostrar('online'); }
 const linkSala = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('sala', $('#codigoSala').textContent); return u.href; };
-$('#irOnline').onclick = irOnline; $('#voltarOnline').onclick = () => { rede.fechar(); mostrar('modos'); };
+$('#irOnline').onclick = () => escolherNatureza(irOnline); $('#voltarOnline').onclick = () => { rede.fechar(); mostrar('modos'); };
 $('#criarSala').onclick = async () => {
   $('#escolha').hidden = true; avisoSala('Criando a sala…');
   try { const cod = await rede.criar(); $('#codigoSala').textContent = cod; $('#sala').hidden = false; avisoSala('Esperando seu amigo entrar…'); }
@@ -140,7 +149,7 @@ $('#convidar').onclick = async () => {
   catch (e) { if (e.name !== 'AbortError') avisoSala('Não consegui copiar. Passe as 6 letras para o seu amigo.'); }
 };
 const convite = limparCodigo(new URLSearchParams(location.search).get('sala')); if (convite.length === 6) $('#codigo').value = convite;
-const aposEntrada = () => convite.length === 6 && !rede.usouConvite ? (rede.usouConvite = true, irOnline()) : mostrar('modos');
+const aposEntrada = () => convite.length === 6 && !rede.usouConvite ? (rede.usouConvite = true, escolherNatureza(irOnline)) : mostrar('modos');
 setInterval(() => { if (duelo.ativo && performance.now() - duelo.ouvido > 15000 && !document.hidden) { sairDuelo(); irOnline(); erroSala('Seu rival saiu ou perdeu a conexão.'); } }, 1000);
 setInterval(() => { if (duelo.ativo) rede.enviar({ t: 'p', h: performance.now() }); }, 1000);
 
@@ -158,11 +167,11 @@ $('#comCamera').onclick = async () => {
   b.disabled = false;
 };
 $('#comMouse').onclick = () => { som.iniciar(); aposEntrada(); };
-$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#lutar').onclick = () => comecar('combate'); $('#deNovo').onclick = () => { if (!duelo.ativo) return comecar('combate'); $('#deNovo').disabled = true; duelo.pedirRevanche(); };
+$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#lutar').onclick = () => { if (jogo.ativo()) jogo.zerar(); escolherNatureza(() => comecar('combate')); }; $('#deNovo').onclick = () => { if (!duelo.ativo) return comecar('combate'); $('#deNovo').disabled = true; duelo.pedirRevanche(); };
 $('#pular').onclick = () => { jogo.passo++; jogo.feitos.clear(); }; $('#continuar').onclick = () => { telaCheia(); manterAcesa(); pausar(); };
 for (const b of document.querySelectorAll('.sair')) b.onclick = () => { if (duelo.ativo) sairDuelo(); jogo.zerar(); som.tensao = 0; mostrar('modos'); };
 
-document.fonts.load('40px "Yuji Boku"', 'Aãç炎岩雷陽月鶴蛾戦嵐波渦').catch(() => {}); document.fonts.load('40px "Yuji Syuku"', 'Aãç').catch(() => {});
+document.fonts.load('40px "Yuji Boku"', 'Aãç炎岩雷陽月鶴蛾戦嵐波渦風潮').catch(() => {}); document.fonts.load('40px "Yuji Syuku"', 'Aãç').catch(() => {});
 /* Qualidade automática: se os quadros demoram, desenha menor e com menos efeitos. */
 let ritmo = 16, lentoPor = 0;
 const usarLeve = n => { jogo.leve = n; jogo.ajustar(); try { localStorage.setItem('kagehara-leve', n); } catch { /* sem armazenamento */ } };

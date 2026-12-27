@@ -1,6 +1,8 @@
-// Efeitos e música sintetizados na hora (nenhum arquivo de áudio).
+// Efeitos gravados (pasta sons, licença CC0) e música sintetizada. Se uma gravação não carregar, toca a versão sintetizada.
+const GRAVADOS = { lancar: 3, esquiva: 2, acerto: 3, metal: 2, dano: 2, explosao: 2, bomba: 2, fogo: 2, raio: 2, pedra: 2, lua: 1, garcas: 1, onda: 1, repulsao: 1, vento: 1, carga: 1, selo: 1, negado: 1, alerta: 1 };
+const RESERVA = { bomba: 'explosao', repulsao: 'explosao', vento: 'lua' };
 export class Som {
-  constructor() { this.mudo = false; this.volume = .5; }
+  constructor() { this.mudo = false; this.volume = .5; this.gravados = {}; this.ultimo = {}; }
   iniciar() {
     if (this.c) return this.c.resume();
     const c = this.c = new AudioContext();
@@ -10,6 +12,15 @@ export class Som {
     const d = this.ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.passo = 0; this.prox = c.currentTime + .1; this.tensao = 0;
     setInterval(() => this._musica(), 60);
+    for (const [n, q] of Object.entries(GRAVADOS)) for (let i = 1; i <= q; i++) this._carregar(n, i);
+  }
+  async _carregar(n, i) {
+    try {
+      const r = await fetch(`sons/${n}-${i}.mp3`); if (!r.ok) return;
+      const b = await this.c.decodeAudioData(await r.arrayBuffer()), d = b.getChannelData(0);
+      let k = 0; while (k < d.length && Math.abs(d[k]) < .012) k++; // o MP3 começa com um trecho mudo
+      (this.gravados[n] ||= []).push({ b, ini: Math.max(0, k / b.sampleRate - .004) });
+    } catch { /* fica o som sintetizado */ }
   }
   alternar() { this.mudo = !this.mudo; if (this.c) this.mestre.gain.value = this.mudo ? 0 : this.volume; return this.mudo; }
   ajustarVolume(v) { this.volume = v; if (this.c && !this.mudo) this.mestre.gain.setTargetAtTime(v, this.c.currentTime, .1); }
@@ -27,6 +38,13 @@ export class Som {
     s.connect(f).connect(g).connect(this.mestre); s.start(a, Math.random()); s.stop(a + dur);
   }
   tocar(n) {
+    if (!this.c) return; const l = this.gravados[n], a = this.c.currentTime;
+    if (a - (this.ultimo[n] ?? -1) < .04) return; this.ultimo[n] = a;
+    if (!l?.length) return this._sintetizar(RESERVA[n] || n);
+    let g = l[Math.floor(Math.random() * l.length)]; if (l.length > 1 && g === l.atual) g = l[(l.indexOf(g) + 1) % l.length]; l.atual = g;
+    const s = this.c.createBufferSource(); s.buffer = g.b; s.playbackRate.value = .95 + Math.random() * .1; s.connect(this.mestre); s.start(0, g.ini);
+  }
+  _sintetizar(n) {
     ({
       lancar: () => this.ruido(1800, 5200, .16, .35, 'bandpass', 3),
       acerto: () => { this.ruido(1200, 200, .14, .5, 'lowpass'); this.tom(180, 60, .14, .4, 'triangle'); },

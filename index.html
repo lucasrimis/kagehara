@@ -14,7 +14,7 @@
 <video id="video" playsinline muted hidden></video>
 
 <div id="hud" hidden>
-  <div class="barras"><div class="barra" id="vida"><span>Vida</span><u><i></i></u></div><div class="barra" id="ki"><span>Chakra</span><u><i></i></u></div></div>
+  <div class="barras"><div class="barra" id="vida"><span>Vida</span><u><i></i></u></div><div class="barra" id="ki"><span>Chakra</span><u><i></i></u></div><div id="minhaNatureza"></div></div>
   <div class="topo"><div id="onda"></div><div id="chefe" hidden><span id="nomeChefe">Mestre Mariposa</span><u><i></i></u></div></div>
   <div class="placar"><div id="pontos">0</div><div id="combo"></div></div>
   <ul id="tecnicas"></ul>
@@ -45,6 +45,12 @@
   <p class="nota so-cam">Fique a cerca de um metro da câmera, com rosto e ombros visíveis. <b>Uma mão</b> usa armas; <b>duas mãos</b> fazem selos.</p>
 </section>
 <div id="girar" role="status"><b>Vire o celular de lado</b><span>O Kagehara é jogado na horizontal.</span></div>
+<section id="natureza" class="painel largo" hidden>
+  <h2>Escolha sua natureza</h2>
+  <p>Os poderes da sua natureza ficam 25% mais fortes e gastam menos Chakra. O símbolo sobre cada inimigo mostra a natureza dele.</p>
+  <ul id="naturezas"></ul>
+  <button id="voltarNatureza">Voltar</button>
+</section>
 <section id="online" class="painel" hidden>
   <h2>Duelo online</h2>
   <div id="escolha"><button id="criarSala" class="forte">Criar sala</button>
