@@ -71,7 +71,7 @@ function lerCamera(agora) {
   if (!rastreador.processar(agora)) return;
   const asp = rastreador.video.videoWidth / rastreador.video.videoHeight, u = jogo.H * .115;
   jogo.entrada.maos = rastreador.maos.map(m => { const p = naTela(m.x, m.y), k = u / Math.max(.03, m.tam); return { ...p, sinal: m.sinal, pts: m.pts.map(q => ({ x: p.x + (q.x - m.x) * asp * k, y: p.y + (q.y - m.y) * k, z: q.z })) }; });
-  jogo.entrada.intervalo = rastreador.intervalo / 1000; jogo.entrada.leitura = (jogo.entrada.leitura || 0) + 1;
+  jogo.entrada.intervalo = rastreador.intervalo / 1000; if (rastreador.moveu) jogo.entrada.leitura = (jogo.entrada.leitura || 0) + 1;
   const c = rastreador.corpo; jogo.entrada.lado = c ? Math.sign(c.lado) * Math.max(0, Math.abs(c.lado) - .08) * 1.9 : 0; jogo.entrada.baixo = c ? Math.max(0, c.baixo - .15) * 1.6 : 0;
   for (const ev of motor.atualizar(rastreador.maos, agora)) gesto(ev);
 }
@@ -194,7 +194,7 @@ if (new URLSearchParams(location.search).get('diag') === '1') {
     if (!camera || $('#hud').hidden) return;
     const n = $('#video').getVideoPlaybackQuality?.().totalVideoFrames, agora = performance.now(), hz = t0 && n !== undefined ? Math.round((n - n0) * 1000 / (agora - t0)) : '…'; n0 = n; t0 = agora;
     const r = rastreador, v = $('#video');
-    $('#medidor').textContent += ` · Câmera ${hz}/s ${v.videoWidth}×${v.videoHeight} · Leitura ${Math.round(r.total || 0)} ms (mão ${Math.round(r.ms || 0)}) ${r.motor || ''} ${r.uma ? '1' : '2'}${r.apoio?.w ? '+1' : ''} · ${navigator.hardwareConcurrency || '?'} núcleos ${navigator.deviceMemory || '?'} GB${fraco ? ' fraco' : ''}`;
+    $('#medidor').textContent += ` · Câmera ${hz}/s ${v.videoWidth}×${v.videoHeight} · Leitura ${Math.round(r.total || 0)} ms (mão ${Math.round(r.ms || 0)}) ${r.motor || ''} ${r.uma ? '1' : '2'}${r.apoio?.w ? `+${r.apoio.leve ? 'leve' : '1'} ${Math.round(r.apoio.ms || 0)} ms` : ''} · ${navigator.hardwareConcurrency || '?'} núcleos ${navigator.deviceMemory || '?'} GB${fraco ? ' fraco' : ''}`;
   }, 1000);
 }
 let ult = performance.now();

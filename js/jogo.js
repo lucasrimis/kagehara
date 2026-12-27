@@ -393,10 +393,15 @@ export class Jogo {
     const ms = this.entrada.maos; if (!ms.length) { this.mira.vel *= .8; return; }
     // Com duas mãos, siga a que estiver mais próxima da mira atual.
     const m = ms.reduce((a, b) => Math.hypot(a.x - this.mira.x, a.y - this.mira.y) <= Math.hypot(b.x - this.mira.x, b.y - this.mira.y) ? a : b);
-    // Leituras espaçadas (celular lento): a mira desliza até a mão, adiantando um pouco o movimento, em vez de saltar.
-    const T = this.entrada.camera ? this.entrada.intervalo || .06 : 0, q = this._alvoMao ||= { x: m.x, y: m.y, vx: 0, vy: 0, n: -1 };
-    if (T && q.n !== this.entrada.leitura) { const novo = q.n >= 0 && Math.hypot(m.x - q.x, m.y - q.y) < this.H * .6; q.vx = novo ? (m.x - q.x) / T : 0; q.vy = novo ? (m.y - q.y) / T : 0; q.x = m.x; q.y = m.y; q.n = this.entrada.leitura; }
-    const f = T > .075 ? Math.min(.09, T * .4) : 0, k = T ? Math.min(1, dt * lim(1.9 / T, 7, 16)) : 1, dx = (m.x + (f && q.vx * f) - this.mira.x) * k, dy = (m.y + (f && q.vy * f) - this.mira.y) * k;
+    // Leituras espaçadas (aparelho lento): a mira continua o movimento da mão entre uma leitura e outra, em vez de parar e saltar.
+    const T = this.entrada.camera ? this.entrada.intervalo || .06 : 0, q = this._alvoMao ||= { x: m.x, y: m.y, vx: 0, vy: 0, n: -1, idade: 0 };
+    q.idade += dt;
+    if (T && q.n !== this.entrada.leitura) {
+      const d = Math.hypot(m.x - q.x, m.y - q.y), anda = q.n >= 0 && q.idade < .6 && d > this.H * .006 && d < this.H * .6, t = Math.max(q.idade, .02); // parada ou mão que reapareceu longe: sem embalo
+      const embalo = (v, passo) => { const n = anda ? passo / t : 0; return !anda || n * v < 0 ? 0 : v + (n - v) * .7; };
+      q.vx = embalo(q.vx, m.x - q.x); q.vy = embalo(q.vy, m.y - q.y); q.x = m.x; q.y = m.y; q.n = this.entrada.leitura; q.idade = 0;
+    }
+    const f = T > .05 ? Math.min(q.idade + Math.min(.09, T * .4), T * 1.3) * .8 : 0, k = T ? Math.min(1, dt * (T > .05 ? 12 : 16)) : 1, dx = (m.x + (f && q.vx * f) - this.mira.x) * k, dy = (m.y + (f && q.vy * f) - this.mira.y) * k;
     this.mira.x += dx; this.mira.y += dy; this.mira.vel = this.mira.vel * .6 + Math.hypot(dx, dy) / Math.max(dt, .001) / this.H * .4;
   }
   /** Bola de Fogo: cresce na mira por um instante e parte sozinha para o inimigo. */

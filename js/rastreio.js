@@ -4,17 +4,19 @@ const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODELOS = 'https://storage.googleapis.com/mediapipe-models';
 const LIGACOES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 13, 17, 0], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
 
+const MAO = `${MODELOS}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`;
+
 async function abrirModelos(delegado) {
   const { FilesetResolver, HandLandmarker, PoseLandmarker } = await import(`${LIB}/vision_bundle.mjs`);
   const base = await FilesetResolver.forVisionTasks(`${LIB}/wasm`);
   const criar = async (Classe, arquivo, extra) => {
-    const op = delegate => ({ baseOptions: { modelAssetPath: `${MODELOS}/${arquivo}`, delegate }, runningMode: 'VIDEO', ...extra });
+    const op = delegate => ({ baseOptions: { ...(typeof arquivo === 'string' ? { modelAssetPath: arquivo } : { modelAssetBuffer: arquivo }), delegate }, runningMode: 'VIDEO', ...extra });
     try { return await Classe.createFromOptions(base, op(delegado)); }
     catch { return Classe.createFromOptions(base, op('CPU')); }
   };
   return {
-    maos: n => criar(HandLandmarker, 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', { numHands: n, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 }),
-    corpo: () => criar(PoseLandmarker, 'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', { numPoses: 1 }),
+    maos: (n, pacote = MAO) => criar(HandLandmarker, pacote, { numHands: n, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 }),
+    corpo: () => criar(PoseLandmarker, `${MODELOS}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`, { numPoses: 1 }),
   };
 }
 /**
@@ -72,15 +74,21 @@ export class Leitor {
   }
 }
 
-/** Segundo leitor, no processador: lê só uma mão, nas imagens que chegam enquanto o principal está ocupado. */
+/**
+ * Segundo leitor, no processador: lê só uma mão, nas imagens que chegam enquanto o principal está ocupado.
+ * Usa o modelo leve, que leva metade do tempo e acerta a posição, mas confunde alguns gestos; por isso só move a mira.
+ */
 export class Apoio {
   async iniciar() {
     const tela = new OffscreenCanvas(480, 360); tela.getContext('2d').fillRect(0, 0, 480, 360); this.t = 0;
-    this.uma = await (await abrirModelos('CPU')).maos(1); this.uma.detectForVideo(tela, ++this.t); return this;
+    const fab = await abrirModelos('CPU');
+    try { this.uma = await fab.maos(1, await (await import('./modelo-leve.js')).pacoteLeve(MAO)); this.leve = true; }
+    catch (e) { console.warn('Modelo leve indisponível; usando o normal.', e); this.uma = await fab.maos(1); }
+    this.uma.detectForVideo(tela, ++this.t); return this;
   }
   ler(img) {
     const t0 = performance.now(), m = this.uma.detectForVideo(img, this.t = Math.max(this.t + 1, Math.round(t0)));
-    return { maos: { landmarks: m.landmarks, worldLandmarks: m.worldLandmarks }, total: performance.now() - t0 };
+    return { maos: { landmarks: m.landmarks, worldLandmarks: m.worldLandmarks }, total: performance.now() - t0, leve: !!this.leve };
   }
 }
 
@@ -94,8 +102,8 @@ export class Suave {
     return this.v += (x - this.v) * a(this.base + this.resposta * Math.abs(this.vel));
   }
 }
-/** Converte o resultado bruto em mãos espelhadas, com sinal e tamanho. antes: mãos já conhecidas; cada uma continua em no máximo uma mão nova, a mais próxima. */
-export function lerMaos(r, aspecto = 4 / 3, antes = [], raio = .22) {
+/** Converte o resultado bruto em mãos espelhadas, com sinal e tamanho. antes: mãos já conhecidas; cada uma continua em no máximo uma mão nova, a mais próxima. soPosicao: o gesto continua o da leitura anterior. */
+export function lerMaos(r, aspecto = 4 / 3, antes = [], raio = .22, soPosicao = false) {
   const maos = (r.landmarks || []).map((l, i) => {
     const pts = l.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
     const palma = [0, 5, 9, 13, 17];
@@ -109,7 +117,7 @@ export function lerMaos(r, aspecto = 4 / 3, antes = [], raio = .22) {
   });
   const pares = []; for (const m of maos) for (const a of antes) { const d = Math.hypot(a.x - m.x, a.y - m.y); if (d < raio) pares.push([d, m, a]); }
   const usadas = new Set(); for (const [, m, a] of pares.sort((x, y) => x[0] - y[0])) if (!m.anterior && !usadas.has(a)) { m.anterior = a; usadas.add(a); }
-  maos.forEach((m, i) => { m.dedos = dedosEsticados(r.worldLandmarks[i], m.anterior?.dedos); m.sinal = sinalDosDedos(m.dedos); });
+  maos.forEach((m, i) => { if (soPosicao && m.anterior) { m.dedos = m.anterior.dedos; m.sinal = m.anterior.sinal; return; } m.dedos = dedosEsticados(r.worldLandmarks[i], m.anterior?.dedos); m.sinal = sinalDosDedos(m.dedos); });
   // a mesma mão às vezes é lida duas vezes, quase no mesmo lugar: vale só a que já era conhecida
   if (maos.length > 1 && Math.hypot((maos[0].x - maos[1].x) * aspecto, maos[0].y - maos[1].y) < Math.max(maos[0].tam, maos[1].tam) * .35) maos.splice(maos[1].anterior && !maos[0].anterior ? 0 : 1, 1);
   return maos.sort((a, b) => a.x - b.x);
@@ -139,21 +147,21 @@ export class Rastreador {
     });
   }
   /**
-   * Reveza as imagens com um segundo leitor quando a leitura é lenta no processador e sobra núcleo.
+   * Reveza as imagens com um segundo leitor quando a leitura medida é lenta, seja qual for o aparelho.
    * Compara o ritmo antes e depois, com a mão na câmera, e desliga o segundo leitor se ele não ajudar.
    */
   _apoiar(agora) {
-    const a = this.apoio; if (a?.fim || this.fraco || !this.w || (navigator.hardwareConcurrency || 1) < 6) return;
+    const a = this.apoio; if (a?.fim || !this.w || (navigator.hardwareConcurrency || 1) < 4 || (navigator.deviceMemory || 4) < 3) return;
     const mao = this.maos.length === 1 && !this.querDuas;
     if (!a) {
-      if (!(mao && this.uma && this.motor === 'CPU' && this.ms > 50)) { this.lentoEm = null; return; }
-      this.lentoEm ??= agora; this.lentas = this.lentoEm === agora ? 0 : this.lentas; if (agora - this.lentoEm < 3000) return;
+      if (!(mao && this.uma && this.ms > 50)) { this.lentoEm = null; return; }
+      this.lentoEm ??= agora; this.lentas = this.lentoEm === agora ? 0 : this.lentas; if (agora - this.lentoEm < 5000) return; // dá tempo de o principal escolher entre placa de vídeo e processador
       const p = this.apoio = { antes: this.lentas / (agora - this.lentoEm), novas: 0, tempo: 0 };
       const w = new Worker(new URL('./rastreio-worker.js', import.meta.url)), fim = () => { w.terminate(); p.w = null; p.fim = true; };
       w.onerror = fim;
       w.onmessage = ({ data }) => {
         if (data.erro) return fim();
-        if (data.pronto) { p.w = w; return; }
+        if (data.pronto) { p.w = w; return; } p.leve = data.leve; p.ms = (p.ms ?? data.total) * .85 + data.total * .15;
         p.ocupado = false; if (p.env > (this.lidoSeq || 0)) p.pronto = { ...data, seq: p.env };
       };
       w.postMessage({ iniciar: true, apoio: true }); return;
@@ -161,7 +169,7 @@ export class Rastreador {
     if (!a.w) return;
     if (!a.julgado && mao) { // só conta o tempo em que há uma mão
       a.tempo += Math.min(200, agora - (a.visto ?? agora));
-      if (a.tempo > 5000) { a.julgado = true; a.depois = a.novas / a.tempo; if (a.depois < a.antes * 1.2) { a.w.terminate(); a.w = null; a.fim = true; return; } }
+      if (a.tempo > 5000) { a.julgado = true; a.depois = a.novas / a.tempo; if (a.depois < a.antes * 1.1) { a.w.terminate(); a.w = null; a.fim = true; return; } }
     }
     a.visto = agora;
     const v = this.video, n = v.getVideoPlaybackQuality?.().totalVideoFrames;
@@ -195,14 +203,18 @@ export class Rastreador {
     }
     this._apoiar(agora);
     let r = this.pronto; if (r) this.pronto = null; else if (!(r = this._doApoio())) return false;
-    if (r.seq < (this.lidoSeq || 0) && r.maos.landmarks.length < 2) { // o segundo leitor já trouxe uma imagem mais nova
-      this.ms = r.ms; if (r.corpo !== undefined) this._corpo(r.corpo); return false;
+    this.moveu = true;
+    if (r.seq < (this.lidoSeq || 0) && r.maos.landmarks.length === 1 && this.maos.length === 1) {
+      // O segundo leitor já trouxe uma posição mais nova: daqui valem só o gesto e o corpo.
+      this.ms = r.ms; this.motor = r.motor; this.uma = r.uma; if (r.corpo !== undefined) this._corpo(r.corpo);
+      const m = this.maos[0], g = lerMaos(r.maos, v.videoWidth / v.videoHeight, [m], .33)[0]; if (g?.anterior !== m) return false;
+      m.dedos = g.dedos; m.sinal = g.sinal; this.moveu = false; return true;
     }
-    this.lidoSeq = r.seq || 0; this.lentas = (this.lentas || 0) + 1; if (this.apoio?.w && !this.apoio.julgado && this.maos.length === 1) this.apoio.novas++;
+    this.lidoSeq = Math.max(this.lidoSeq || 0, r.seq || 0); this.lentas = (this.lentas || 0) + 1; if (this.apoio?.w && !this.apoio.julgado && this.maos.length === 1) this.apoio.novas++;
     if (!r.apoio) this.ms = r.ms; this.total = (this.total ?? r.total) + (r.total - (this.total ?? r.total)) * .15; if (!r.apoio) { this.motor = r.motor; this.uma = r.uma; }
     const dt = this.lidoEm ? (agora - this.lidoEm) / 1000 : 1;
     if (this.lidoEm) this.intervalo += (Math.min(600, agora - this.lidoEm) - this.intervalo) * .2; this.lidoEm = agora;
-    this.maos = this._firmar(lerMaos(r.maos, v.videoWidth / v.videoHeight, this.ultimas, Math.min(.33, .2 + dt * .8)), dt, agora);
+    this.maos = this._firmar(lerMaos(r.maos, v.videoWidth / v.videoHeight, this.ultimas, Math.min(.33, .2 + dt * .8), !!r.leve), dt, agora);
     if (r.corpo !== undefined) this._corpo(r.corpo);
     this._previa();
     return true;
