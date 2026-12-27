@@ -23,7 +23,7 @@ async function abrirModelos(delegado) {
  */
 export class Leitor {
   /** fraco: o leitor de uma mão assume desde o início, e a segunda mão é procurada com mais folga. */
-  constructor(fraco = false) { this.fraco = fraco; this.n = 0; this.juntas = 0; this.media = 0; this.t = 0; this.busca = 0; this.buscaEm = 0; }
+  constructor(fraco = false) { this.fraco = fraco; this.n = 0; this.juntas = 0; this.media = 0; this.t = 0; this.busca = 0; this.buscaEm = 0; this.tempos = []; this.prova = null; }
   async iniciar(delegado = 'GPU') {
     const tela = new OffscreenCanvas(480, 360); tela.getContext('2d').fillRect(0, 0, 480, 360);
     const medir = m => { const v = []; for (let i = 0; i < 6; i++) { const t0 = performance.now(); m.detectForVideo(tela, ++this.t); v.push(performance.now() - t0); } return v.slice(2).sort((a, b) => a - b)[1]; };
@@ -39,14 +39,36 @@ export class Leitor {
   ler(img, verCorpo, querDuas) {
     const t0 = performance.now(), t = this.t = Math.max(this.t + 1, Math.round(t0)); this.n++;
     if (this.media > 45 && !this.uma && !this.abrindo) this.abrindo = this.fab.maos(1).then(m => { this.uma = m; }, () => {});
-    // no aparelho fraco, a busca não cai no mesmo quadro da leitura do corpo, para a mira não engasgar
-    const buscar = this.fraco ? !verCorpo && this.n - this.busca >= 6 && t0 - this.buscaEm > 400 : this.n % 6 === 0;
+    // no aparelho fraco ou com leitura lenta, a busca não cai no mesmo quadro da leitura do corpo, para a mira não engasgar
+    const buscar = this.fraco || this.media > 45 ? !verCorpo && this.n - this.busca >= 6 && t0 - this.buscaEm > 400 : this.n % 6 === 0;
     let m;
     if (!this.uma || querDuas || this.juntas > 0 || buscar) { this.busca = this.n; this.buscaEm = t0; m = this.duas.detectForVideo(img, t); this.juntas = m.landmarks.length > 1 ? 8 : this.juntas - 1; if (this.uma && !m.landmarks.length) m = this.uma.detectForVideo(img, t); }
-    else m = this.uma.detectForVideo(img, t);
+    else m = this._umaMao(img, t);
     const ms = performance.now() - t0; this.media += (ms - this.media) * .1;
     const corpo = verCorpo ? this.corpo.detectForVideo(img, t).landmarks[0] || null : undefined;
     return { maos: { landmarks: m.landmarks, worldLandmarks: m.worldLandmarks }, corpo, ms: this.media, total: performance.now() - t0, motor: this.motor, uma: !!this.uma };
+  }
+  /**
+   * Leitura de uma mão. Se ela for lenta na placa de vídeo, compara uma única vez com o processador, já com a mão
+   * real e o jogo rodando, e fica com o mais rápido. A medida da abertura usa imagem vazia e pode enganar.
+   */
+  _umaMao(img, t) {
+    const testando = this.prova?.leitor, t0 = performance.now(), m = (testando || this.uma).detectForVideo(img, t), ms = performance.now() - t0;
+    const meio = v => [...v].sort((a, b) => a - b)[v.length >> 1];
+    if (testando) {
+      const p = this.prova; p.n++; if (m.landmarks.length && p.n > 3) p.tempos.push(ms); // as primeiras ainda estão aquecendo
+      if (p.tempos.length >= 9 || p.n >= 40) {
+        const troca = p.tempos.length >= 9 && meio(p.tempos) < meio(this.tempos) * .85;
+        (troca ? this.uma : p.leitor).close(); if (troca) { this.uma = p.leitor; this.motor = 'CPU'; }
+        this.prova = { fim: true, gpu: meio(this.tempos), cpu: meio(p.tempos) };
+      }
+    } else if (!this.prova && this.motor === 'GPU' && m.landmarks.length) {
+      this.tempos = [...this.tempos, ms].slice(-15);
+      if (this.tempos.length === 15 && meio(this.tempos) > 50) {
+        this.prova = {}; abrirModelos('CPU').then(f => f.maos(1)).then(l => { this.prova = { leitor: l, tempos: [], n: 0 }; }, () => {});
+      }
+    }
+    return m;
   }
 }
 
