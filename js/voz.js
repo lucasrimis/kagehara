@@ -45,6 +45,9 @@ export function interpretar(texto, F = FALAS[idioma]) {
   for (const [id, re] of F.comandos) for (const m of s.matchAll(new RegExp(re, 'g'))) if (m.index > pos) { pos = m.index; melhor = id; }
   return melhor;
 }
+// "Headset earpiece" é o alto-falante de ouvido do próprio celular, não um fone.
+const FONE = /bluetooth|wired|headset|headphone|\bfones?\b|earbuds|\bbuds|airpods|hands-?free|kopfhörer/i, NAO_FONE = /earpiece|speakerphone|viva-?voz|webcam|c[aâ]mera/i;
+const guardadoMic = () => { try { return localStorage.getItem('kagehara-mic') || ''; } catch { return ''; } };
 export { FALAS };
 export class Voz {
   constructor(aoComando, aoEstado, aoOuvir = () => {}) { this.F = FALAS[idioma]; this.aoComando = aoComando; this.aoEstado = aoEstado; this.aoOuvir = aoOuvir; this.feitos = new Map(); this.ligada = false; this.nivel = 0; this.dito = null; }
@@ -53,7 +56,7 @@ export class Voz {
     this.celular = celular;
     this.aoEstado('carregando');
     let mic;
-    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: !this.celular, autoGainControl: true } }); }
+    try { mic = await this._abrirMic(); }
     catch (e) { console.error(e); return this.aoEstado(e.name === 'NotFoundError' ? 'semMicrofone' : 'negada'); }
     try { await this.carregarLocal(); }
     catch (e) { console.warn('Reconhecedor local falhou; usando o do navegador.', e); mic.getTracks().forEach(t => t.stop()); return this._navegador(); }
@@ -68,12 +71,40 @@ export class Voz {
       this.no = c.createScriptProcessor(4096, 1, 1);
       this.no.onaudioprocess = e => this.receberAmostras(e.inputBuffer.getChannelData(0).slice(), c.sampleRate);
     }
-    c.createMediaStreamSource(mic).connect(this.no); this.no.connect(mudo).connect(c.destination);
+    this._ligarMic(mic); this.no.connect(mudo).connect(c.destination);
     // Ligações, notificações e troca de aplicativo podem suspender o áudio no celular.
     const retomar = () => { if (!document.hidden && c.state !== 'running') c.resume().catch(() => {}); };
     document.addEventListener('visibilitychange', retomar); addEventListener('pointerdown', retomar);
     this.aoEstado('ouvindo');
+    navigator.mediaDevices.addEventListener?.('devicechange', () => { clearTimeout(this._espera); this._espera = setTimeout(() => this.reverMic(), 600); });
+    await this.reverMic();
   }
+  /** Perto da boca, o redutor de ruído ajuda; longe, no celular, ele corta a voz. */
+  _abrirMic(d) {
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: !this.celular || !!d?.fone, autoGainControl: true, ...(d && { deviceId: { exact: d.id } }) } });
+  }
+  _ligarMic(mic, d = null) {
+    const velho = this.mic; this.fonte?.disconnect(); this.mic = mic; this.micAtual = d;
+    this.fonte = this.ctx.createMediaStreamSource(mic); this.fonte.connect(this.no);
+    this.pico = this.fundo = undefined; this.ganho = 1; velho?.getTracks().forEach(t => t.stop());
+    mic.getAudioTracks()[0].onended = () => { if (this.mic === mic) { this.micAtual = null; this.reverMic(true); } };
+  }
+  /** Lista os microfones e usa o escolhido; sem escolha, o do fone, se houver; senão, o padrão do aparelho. */
+  async reverMic(caiu = false) {
+    const vez = this._vez = (this._vez || 0) + 1;
+    try {
+      const todos = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.label);
+      const reais = todos.filter(d => d.deviceId !== 'default' && d.deviceId !== 'communications');
+      this.mics = (reais.length ? reais : todos).map(d => ({ id: d.deviceId, nome: d.label, fone: !NAO_FONE.test(d.label) && (FONE.test(d.label) || (this.celular && /\busb\b/i.test(d.label))) }));
+      const quer = this.mics.find(d => d.id === guardadoMic()) || this.mics.find(d => d.fone) || null;
+      if (vez === this._vez && (caiu || (quer?.id || '') !== (this.micAtual?.id || ''))) {
+        let mic, d = quer; try { mic = await this._abrirMic(quer); } catch (e) { console.warn('Este microfone não abriu; usando o padrão.', e); d = null; mic = await this._abrirMic(); }
+        if (vez === this._vez) this._ligarMic(mic, d); else mic.getTracks().forEach(t => t.stop());
+      }
+    } catch (e) { console.warn('Não foi possível trocar de microfone.', e); }
+    if (vez === this._vez) this.aoMics?.(this.mics || [], guardadoMic(), this.micAtual);
+  }
+  escolherMic(id) { try { localStorage.setItem('kagehara-mic', id); } catch { /* sem armazenamento */ } return this.reverMic(); }
   async carregarLocal() {
     if (!window.Vosk) await new Promise((ok, erro) => { const s = document.createElement('script'); s.src = VOSK; s.onload = ok; s.onerror = () => erro(new Error('vosk.js não carregou')); document.head.append(s); });
     let limite;

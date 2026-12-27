@@ -81,7 +81,7 @@ function lerMouse() {
 addEventListener('pointermove', e => { if (e.target.closest?.('button, li')) return; mouse.x = e.clientX; mouse.y = e.clientY; });
 $('#tela').addEventListener('pointerdown', e => { if (!camera) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.baixo = true; lerMouse(); jogo._maos(.016); jogo.acionar(); } }); addEventListener('pointerup', () => mouse.baixo = false);
 addEventListener('keydown', e => {
-  if (e.target.closest?.('input')) return;
+  if (e.target.closest?.('input, select')) return;
   const k = e.key.toLowerCase(); if (e.repeat) return; teclas.add(k);
   if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), t(som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)'));
   if (k === 'h') jogo.mostrarMaos = !jogo.mostrarMaos;
@@ -187,4 +187,13 @@ function quadro(agora) {
 }
 jogo.entrada.toque = toque; if (toque) $('#comMouse').textContent = t('Jogar com toques na tela');
 mostrar('inicio'); requestAnimationFrame(quadro); prepararCla(toque || fraco ? 1 : 1.5);
+// Escolha do microfone, no menu e na pausa; o fone aparece ao lado de "pode falar".
+voz.aoMics = (lista, escolhido, atual) => {
+  for (const l of document.querySelectorAll('.mic')) {
+    l.hidden = !lista.length; const s = l.querySelector('select');
+    s.replaceChildren(new Option(t('Automático (fone, se houver)'), ''), ...lista.map(d => new Option((d.fone ? '🎧 ' : '') + d.nome, d.id)));
+    s.value = lista.some(d => d.id === escolhido) ? escolhido : ''; s.onchange = () => voz.escolherMic(s.value);
+  }
+  if (estadoVoz === 'ouvindo') por($('#voz'), t('Voz: pode falar') + (atual?.fone ? ' 🎧' : ''));
+};
 window.kagehara = { get rastreador() { return rastreador; }, jogo, motor, voz, gesto, rede, duelo };
