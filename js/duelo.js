@@ -1,6 +1,7 @@
 // Duelo 1 contra 1. Quem é atacado decide se foi atingido: assim, o desvio que você vê é o desvio que vale.
 import { t } from './idioma.js';
 import { NATUREZAS, ELEMENTO, fator, DOMINIO } from './natureza.js';
+import { POSES } from './gestos.js';
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, a, b) => lim(Number.isFinite(+v) ? +v : 0, a, b), R = Math.random;
 export const LONGE = 11, ESPELHO = 1.5, VITORIAS = 2;
 /** Dano, velocidade e largura de cada ataque recebido. alto: dá para passar por baixo. */
@@ -9,6 +10,8 @@ export const ATAQUES = {
   fogo: { dano: 20, vel: 9.5, larg: 1 }, semente: { dano: 18, vel: 15, larg: .65, alto: true }, lua: { dano: 18, vel: 11, larg: 9, alto: true }, tufao: { dano: 26, vel: 10, larg: 1.1 },
   garca: { dano: 2, vel: 11, larg: .5 }, raio: { dano: 14 }, espiral: { dano: 24 }, punho: { dano: 22 }, repulsao: { dano: 8 }, mare: { dano: 12, vel: 9.5 }, lama: { dano: 3 }, trovao: { dano: 23 }, dragao: { dano: 25, vel: 9.5, larg: 1.15 }, bolha: { dano: 8 }, cinzas: { dano: 13 }, brasas: { dano: 3 }, granito: { dano: 23 }, rocha: { dano: 22, vel: 11, larg: .85 }, colosso: { dano: 27, vel: 8.5, larg: 1.25 },
 };
+/** Sinais de mão que chegam do rival: texto com nomes separados por vírgula; só valem os conhecidos, no máximo n. */
+const sinaisDe = (v, n) => (typeof v === 'string' ? v.slice(0, 40).split(',') : []).slice(0, n).filter(s => Object.hasOwn(POSES, s));
 const CARGAS = ['semente', 'lua', 'tufao', 'repulsao', 'espiral', 'punho', 'fogo', 'colosso', 'rocha', 'granito'];
 /** Ataques que marcam o chão: tempo até cair e meia largura. */
 const MARCAS = { raio: [.75, .75], trovao: [1.1, .85], bolha: [.8, .75], cinzas: [.9, .85] };
@@ -23,7 +26,7 @@ export class Duelo {
   encerrar() { this.ativo = false; clearTimeout(this.relogio); this.j.duelo = null; }
   _novaRodada(n) { this.rede.enviar({ t: 'rodada', n, h: this.meus, g: this.dele }); this._comecar(n); }
   _comecar(n) {
-    const j = this.j; this.n = n; this.encerrada = false; this.eu = this.ele = null; this.afasta = 0; this.marca = null; this.esqT = 0; this.golpeT = 0; this.remoto = { x: 0, b: 0, k: null, m: 0 }; this.envT = 0;
+    const j = this.j; this.n = n; this.encerrada = false; this.eu = this.ele = null; this.afasta = 0; this.marca = null; this.esqT = 0; this.golpeT = 0; this.remoto = { x: 0, b: 0, k: null, m: 0, maos: [], seq: [] }; this.envT = 0;
     j.comecar('duelo'); j.trava = 3; j.criar('rival', 0, LONGE).nat = this.natRival; this.ui.rodada(); j.anunciar(t('Rodada {0}', n), '戦', '#b23b2a'); j.som.tocar('onda');
   }
 
@@ -44,7 +47,7 @@ export class Duelo {
     if ((m.t === 'a' || m.t === 'e') && typeof m.n === 'string' && Object.hasOwn(NATUREZAS, m.n)) { this.natRival = m.n; if (this.rival) this.rival.nat = m.n; }
     if (m.t === 'p') this.rede.enviar({ t: 'q', h: m.h });
     else if (m.t === 'q') this.ping = Math.round(num(performance.now() - m.h, 0, 9999));
-    else if (m.t === 'e') { if (this.remoto) Object.assign(this.remoto, { x: num(m.x, -1.5, 1.5), b: num(m.b, 0, 1), k: CARGAS.includes(m.k) ? m.k : null, m: num(m.m, 0, 4), w: !!m.w }); if (this.rival && !this.encerrada) this.rival.vida = num(m.v, 0, 100); }
+    else if (m.t === 'e') { if (this.remoto) Object.assign(this.remoto, { x: num(m.x, -1.5, 1.5), b: num(m.b, 0, 1), k: CARGAS.includes(m.k) ? m.k : null, m: num(m.m, 0, 4), w: !!m.w, maos: sinaisDe(m.s, 2), seq: sinaisDe(m.q, 3) }); if (this.rival && !this.encerrada) this.rival.vida = num(m.v, 0, 100); }
     else if (m.t === 'a') this._atacado(m);
     else if (m.t === 'r') this._resultado(m);
     else if (m.t === 'rodada' && !this.rede.dono) { this.dele = num(m.h, 0, 9); this.meus = num(m.g, 0, 9); if (m.n === 1) { this.quero = this.quer = this.acabou = false; } this._comecar(num(m.n, 1, 9)); }
@@ -136,7 +139,7 @@ export class Duelo {
     if (this.ele && (this.ele.t += dt) > .8 && !this.ele.feito) { const q = this.ele; q.feito = true; if (j.muro) { j.muro = null; j.som.tocar('pedra'); j.tremor = .8; this._responder('blo', q.k); } else if (Math.abs(j.cam.x - q.x) < .75) { if (q.k === 'punho') j.som.tocar('punho'); if (q.k === 'granito') j.rachar(j.cam.x, 2.2); this._levar(q.k); } else this._esquivei(); }
     if (this.ele?.t > 1.15) this.ele = null;
     if (this.eu && ((this.eu.t += dt) > 2.4 || (this.eu.volta && this.eu.t > .8))) this.eu = null;
-    if ((this.envT -= dt) <= 0) { this.envT = .06; this.rede.enviar({ t: 'e', x: +j.cam.x.toFixed(2), b: +lim((1.55 - j.cam.y) / .75, 0, 1).toFixed(2), v: j.vida, k: j.sopro ? 'fogo' : j.carga?.id || null, m: j.muro ? j.muro.vida : 0, w: j.veu ? 1 : 0, n: j.natureza }); }
+    if ((this.envT -= dt) <= 0) { this.envT = .06; this.rede.enviar({ t: 'e', x: +j.cam.x.toFixed(2), b: +lim((1.55 - j.cam.y) / .75, 0, 1).toFixed(2), v: j.vida, k: j.sopro ? 'fogo' : j.carga?.id || null, m: j.muro ? j.muro.vida : 0, w: j.veu ? 1 : 0, n: j.natureza, s: j.sinais?.maos.join() || '', q: j.sinais?.seq.join() || '' }); }
   }
   /** Leva o ninja rival para onde o outro jogador está, espelhado. */
   mover(e, dt) {

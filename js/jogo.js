@@ -720,6 +720,7 @@ export class Jogo {
     if (this.raios && plano2d) this._desRaios();
     if (!(this.leve > 1)) A.envelhecer(c, this.fundo);
     if (plano2d && (this.carga || this.sopro) && !this.calmo) this._linhas(this.carga ? .3 : .5);
+    if (rv && !this.duelo.encerrada && D.remoto.maos.length) this._desSinaisRival(rv, D.remoto);
     if (this.ativo() || this.modo === 'pausa') this._desMaos();
     if (this.dor > 0) { const g = c.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(178,40,28,0)'); g.addColorStop(1, `rgba(178,40,28,${this.dor * .75})`); c.fillStyle = g; c.fillRect(0, 0, W, H); }
     if (this.clarao > 0) { c.fillStyle = `rgba(255,248,224,${this.clarao * (this.calmo ? .25 : .7)})`; c.fillRect(-20, -20, W + 40, H + 40); }
@@ -734,6 +735,14 @@ export class Jogo {
     if (e.tipo === 'rival' ? this.duelo?.ele && !this.duelo.ele.feito : e.estado === 'preparar') this._letra('!', p.x, p.y - 238 * k, this.H * .09, '#ffc247');
     if (e.vida < e.max && e.tipo !== 'mestre' && e.tipo !== 'rival') { const w = 70 * k, y = p.y - 246 * k; c.fillStyle = A.NANQUIM; c.fillRect(p.x - w / 2 - 2, y - 2, w + 4, 9); c.fillStyle = '#e2583a'; c.fillRect(p.x - w / 2, y, w * Math.max(0, e.vida / e.max), 5); }
     const nat = NATUREZAS[e.nat]; if (nat && e.some === undefined) { const r = Math.max(8, 15 * k), y = p.y - (e.tipo === 'mestre' ? 236 : 268) * k; c.beginPath(); c.arc(p.x, y, r, 0, 7); c.fillStyle = nat.cor; c.fill(); c.lineWidth = Math.max(1.5, r * .14); c.strokeStyle = '#fff4dc'; c.stroke(); c.font = `${r * 1.3}px "Yuji Boku", "Yu Mincho", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fffaf0'; c.fillText(nat.kanji, p.x, y + r * .06); c.textBaseline = 'alphabetic'; }
+  }
+  /** Duelo: os sinais que o rival está fazendo, acima dele. Os já aceitos ficam menores, à esquerda. */
+  _desSinaisRival(e, { maos, seq }) {
+    const c = this.c, p = this.proj(e.x, e.y, e.z), k = e.alt * p.e / 200, h = this.H * .085, ant = maos.length > 1 && seq.at(-1) === maos[0] && maos[0] === maos[1] ? seq.slice(0, -1) : seq;
+    const larg = (l, a) => a * (l.length > 1 ? 1.5 : .75), pq = h * .62, w = larg(maos, h) + ant.length * (larg([0, 0], pq) + h * .08) + h * .3, y = Math.max(this.H * .13 + h, p.y - 300 * k), x0 = lim(p.x - w / 2, 8, this.W - w - 8);
+    c.save(); c.globalAlpha = .9; c.fillStyle = A.PAPEL; c.strokeStyle = A.NANQUIM; c.lineWidth = Math.max(2, h * .05); c.beginPath(); c.roundRect(x0, y - h * 1.08, w, h * 1.16, h * .16); c.fill(); c.stroke(); c.globalAlpha = 1;
+    let x = x0 + h * .15; for (const s of ant) { c.globalAlpha = .65; c.drawImage(A.sinalPintado([s, s]), x, y - pq * 1.05, pq * 1.5, pq); x += pq * 1.5 + h * .08; } c.globalAlpha = 1;
+    c.drawImage(A.sinalPintado(maos), x, y - h, larg(maos, h), h); c.restore();
   }
   _desCorte(k) {
     const c = this.c, s = this.proj(k.x, k.y, k.z);

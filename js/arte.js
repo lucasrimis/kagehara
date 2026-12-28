@@ -578,6 +578,12 @@ export function desenharMao(c, pts, u, braco = true) {
   }
 }
 export function poseEm(nome, x, y, u, espelho = false) { return POSES[nome].map(p => ({ x: x + (espelho ? -p.x : p.x) * u, y: y + (p.y + .6) * u, z: p.z })); }
+const maosProntas = new Map();
+/** Sinal de uma ou duas mãos, já pintado, para o duelo. */
+export function sinalPintado(maos) {
+  const k = maos.join(); if (!maosProntas.has(k)) maosProntas.set(k, sprite(maos.length > 1 ? 216 : 108, 144, c => { c.scale(2, 2); maos.forEach((s, i) => desenharMao(c, poseEm(s, i ? 78 : 30, 49, 31, !!i), 31, false)); }));
+  return maosProntas.get(k);
+}
 export function iconeSelo(nome, outra = nome) {
   return sprite(108, 72, c => { for (const l of [0, 1]) desenharMao(c, poseEm(l ? outra : nome, l ? 78 : 30, 49, 31, !!l), 31, false); }).toDataURL();
 }

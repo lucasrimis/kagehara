@@ -83,6 +83,7 @@ function lerCamera(agora) {
   jogo.entrada.intervalo = rastreador.intervalo / 1000; if (rastreador.moveu) jogo.entrada.leitura = (jogo.entrada.leitura || 0) + 1;
   const c = rastreador.corpo; jogo.entrada.lado = c ? Math.sign(c.lado) * Math.max(0, Math.abs(c.lado) - .08) * 1.9 : 0; jogo.entrada.baixo = c ? Math.max(0, c.baixo - .15) * 1.6 : 0;
   for (const ev of motor.atualizar(rastreador.maos, agora)) gesto(ev);
+  const vistos = rastreador.maos.map(m => m.sinal); jogo.sinais = vistos.length && vistos.every(Boolean) ? { maos: vistos, seq: motor.sequencia.slice(-3) } : vistos.length ? jogo.sinais : null; // o duelo mostra ao rival; sinal incerto mantém o último
 }
 function lerMouse() {
   const k = jogo.W / innerWidth, x = mouse.x * k, y = mouse.y * k, s = mouse.baixo || (!jogo.carga && jogo.recarga <= 0) ? 'punho' : 'palma';
