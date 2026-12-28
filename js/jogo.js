@@ -51,6 +51,9 @@ export const TREINO = [
   ['perfurou', 'Diga “chakra espiral”', 'É um golpe de perto: com o inimigo à sua frente, empurre a palma para a câmera, ou feche e abra a mão.', 'Aperte 9 e clique.'],
 ];
 
+/** Distância para explosões: a profundidade pesa um pouco mais, para não atingir quem está bem à frente ou atrás. */
+const longe = (e, x, z) => Math.hypot(e.x - x, (e.z - z) * 1.25);
+
 export class Jogo {
   constructor(tela, som, ui) {
     this.tela = tela; this.c = tela.getContext('2d'); this.som = som; this.ui = ui;
@@ -326,7 +329,7 @@ export class Jogo {
         if (vivo && k.e.tipo !== 'mestre' && k.e.tipo !== 'rival') k.e.some = Math.max(0, 1 - (k.t - 1.1) / .5);
         if (!k.fim && k.t > 1.7) {
           k.fim = true; if (vivo) { k.e.preso = false; k.e.t = 0; if (k.e.tipo === 'mestre') k.e.estado = 'mirar'; this.ferir(k.e, k.e.tipo === 'mestre' ? 22 : 999, true, 'tufao'); }
-          for (const o of [...this.inimigos]) if (o !== k.e && !o.preso && Math.hypot(o.x - k.x, (o.z - k.z) * .7) < 2.6) this.ferir(o, 6, true, 'tufao');
+          for (const o of [...this.inimigos]) if (o !== k.e && !o.preso && longe(o, k.x, k.z) < 2.6) this.ferir(o, 6, true, 'tufao');
           this.fx.push({ tipo: 'anel', x: k.x, y: k.y, z: k.z, vx: 0, vy: 0, vz: 0, t: 0, max: .5, r: 3.4, cor: '#c9ffe2' });
         }
         if (k.t > 2.05) this.cortes.splice(this.cortes.indexOf(k), 1);
@@ -338,13 +341,13 @@ export class Jogo {
     if (this.em3d) this.ef.estouro(x, y, z, raio, com === 'semente' ? 'sol' : 'fogo');
     else for (let i = 0; i < 30; i++) { const a = R() * 6.28, q = R() * raio * .7; this.fx.push({ tipo: 'bola', x: x + Math.cos(a) * q * .5, y: Math.max(.1, y + (R() - .3) * q), z: z + (R() - .5) * .8, vx: Math.cos(a) * q * 2.2, vy: 1 + R() * 3, vz: 0, t: 0, max: .35 + R() * .45, r: raio * (.12 + R() * .2), cor: cor[i % 4] }); }
     if (!this.em3d) this.fx.push({ tipo: 'anel', x, y, z, vx: 0, vy: 0, vz: 0, t: 0, max: .4, r: raio, cor: cor[3] });
-    for (const e of [...this.inimigos]) if (Math.hypot(e.x - x, (e.z - z) * .7) < raio) this.ferir(e, dano, true, com);
+    for (const e of [...this.inimigos]) if (longe(e, x, z) < raio) this.ferir(e, dano, true, com);
   }
   /** A rocha se parte: lascas e pó atingem quem estiver em volta. */
   estilhacar(x, y, z, menos = null) {
     this.som.tocar('rocha'); this.tremor = 1; this.congela = .06; this.poeira(x, z, 12);
     for (let i = 0; i < 20; i++) { const a = R() * 6.28, v = 3 + R() * 6; this.fx.push({ tipo: 'lasca', x, y, z: z - .2, vx: Math.cos(a) * v, vy: 1 + R() * 5, vz: Math.sin(a) * 3, g: 12, t: 0, max: .6 + R() * .5, r: .06 + R() * .16, cor: i % 3 ? '#8d8070' : '#5d544a' }); }
-    for (const e of [...this.inimigos]) if (e !== menos && e.tipo !== 'rival' && !e.preso && Math.hypot(e.x - x, (e.z - z) * .7) < 2.8) this.ferir(e, 5, true, 'rocha');
+    for (const e of [...this.inimigos]) if (e !== menos && e.tipo !== 'rival' && !e.preso && longe(e, x, z) < 2.8) this.ferir(e, 5, true, 'rocha');
   }
   explodirFogo(x, y, z) {
     this.explodir(x, y, z, 3.8, 6, ['#5e1a12', '#ee7424', '#ffb836', '#fff0b4'], 'fogo'); this.tremor = 1; this.congela = .06; this.som.tocar('fogo');
