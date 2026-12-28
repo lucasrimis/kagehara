@@ -474,7 +474,7 @@ export function esferaVento(c, x, y, r, t, k) {
 export function ondaCeleste(c, pt, r, t, alfa) {
   const N = 22, ang = i => .2 + (Math.PI - .4) * i / N, topo = (i, k) => (1.5 + .45 * Math.sin(i * 1.9 + t * 5) + .25 * Math.sin(i * .8 - t * 3)) * k;
   c.save(); c.lineJoin = c.lineCap = 'round';
-  for (const [atras, k, cor] of [[.72, .55, '232,96,112'], [.86, .8, '142,84,186'], [1, 1, '58,62,150']]) {
+  for (const [atras, k, cor] of [[.72, .55, '255,210,90'], [.86, .8, '232,154,28'], [1, 1, '201,147,19']]) {
     const base = [], alto = []; for (let i = 0; i <= N; i++) { base.push(pt(ang(i), 0, r * atras)); alto.unshift(pt(ang(i), topo(i, k), r * atras)); }
     forma(c, [...base, ...alto], `rgba(${cor},${.34 * alfa})`);
     forma(c, alto, null, 0, false); c.lineWidth = 7 * alfa + 1; c.strokeStyle = `rgba(${cor},${.9 * alfa})`; c.stroke();
@@ -484,7 +484,7 @@ export function ondaCeleste(c, pt, r, t, alfa) {
 }
 /** Ondulações que se juntam na palma enquanto a Repulsão espera ser solta. */
 export function ondulacao(c, x, y, r, t) {
-  c.save(); for (let i = 0; i < 4; i++) { const k = 1 - (t * 1.3 + i / 4) % 1; c.beginPath(); for (let a = 0; a <= 40; a++) { const g = a * TAU / 40, q = r * k * (1 + .07 * Math.sin(g * 6 + t * 6)); c[a ? 'lineTo' : 'moveTo'](x + Math.cos(g) * q, y + Math.sin(g) * q); } c.lineWidth = 2 + 5 * (1 - k); c.strokeStyle = `rgba(${['58,62,150', '232,96,112', '142,84,186', '58,62,150'][i]},${1 - k * .6})`; c.stroke(); }
+  c.save(); for (let i = 0; i < 4; i++) { const k = 1 - (t * 1.3 + i / 4) % 1; c.beginPath(); for (let a = 0; a <= 40; a++) { const g = a * TAU / 40, q = r * k * (1 + .07 * Math.sin(g * 6 + t * 6)); c[a ? 'lineTo' : 'moveTo'](x + Math.cos(g) * q, y + Math.sin(g) * q); } c.lineWidth = 2 + 5 * (1 - k); c.strokeStyle = `rgba(${['201,147,19', '255,210,90', '232,154,28', '201,147,19'][i]},${1 - k * .6})`; c.stroke(); }
   circ(c, x, y, r * .22, '#fff4ec'); c.restore();
 }
 /** Bola de Fogo: camadas de chamas que ondulam, cada uma mais clara e menor. */

@@ -7,7 +7,7 @@ export const NATUREZAS = {
   mare: { nome: 'Água', kanji: '水', cor: '#2a7fb8', vence: 'fogo', porque: 'A água apaga o fogo.' },
 };
 /** Natureza de cada poder. Armas ninja levam a natureza de quem as lança. */
-export const ELEMENTO = { brasa: 'fogo', fogo: 'fogo', semente: 'fogo', dragao: 'fogo', tufao: 'vento', espiral: 'vento', garcas: 'vento', garca: 'vento', colosso: 'vento', raio: 'raio', punho: 'raio', trovao: 'raio', muralha: 'pedra', lama: 'pedra', rocha: 'pedra', lua: 'mare', repulsao: 'mare', mare: 'mare' };
+export const ELEMENTO = { brasa: 'fogo', fogo: 'fogo', semente: 'fogo', dragao: 'fogo', tufao: 'vento', espiral: 'vento', garcas: 'vento', garca: 'vento', colosso: 'vento', raio: 'raio', punho: 'raio', trovao: 'raio', muralha: 'pedra', lama: 'pedra', rocha: 'pedra', lua: 'mare', repulsao: 'raio', mare: 'mare' };
 export const perdePara = n => Object.keys(NATUREZAS).find(k => NATUREZAS[k].vence === n);
 /** Força de um golpe da natureza a contra alguém da natureza d. */
 export const fator = (a, d) => !NATUREZAS[a] || !NATUREZAS[d] ? 1 : NATUREZAS[a].vence === d ? 1.4 : NATUREZAS[d].vence === a ? .7 : 1;

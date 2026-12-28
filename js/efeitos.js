@@ -249,7 +249,15 @@ export class Efeitos {
     for (let i = Math.ceil(6 * m); i--;) { const g = i / Math.ceil(6 * m) * TAU + R() * .7, h = 2 + R() * 1.7, c = Math.cos(g), s = Math.sin(g); this.arco([x + c * .55, .03, z + s * .35], [x + c * (.25 + R() * .9), h, z + s * .4], .05, .75, t, f, 8); if (R() < .5) this.arco([x + c * .5, h * .5, z], [x + c * 1.5, h * .5 + R(), z], .022, .35, t, .8 * f, 4); }
     this.brilho(0, x, 1.2, z + .1, 1.7, '#ff9d1a', .4 * f);
   }
-  onda(x, r, a) { this.malha('onda', ONDA, [x, 0, 0], [r, 0, 0], [0, Math.min(4.2, 1.6 + r * .16), 0], [0, 0, r], { a, cor: '#ff7f9c', cor2: '#ffe3f0' }); this.perto = Math.min(this.perto, r * .72); this.luz(x, .3, Math.max(1.2, r * .9), 5, '#ff9db4', a * .8); }
+  onda(x, r, a) { this.malha('onda', ONDA, [x, 0, 0], [r, 0, 0], [0, Math.min(4.2, 1.6 + r * .16), 0], [0, 0, r], { a, cor: '#e89a1c', cor2: '#fff0b0' }); this.perto = Math.min(this.perto, r * .72); this.luz(x, .3, Math.max(1.2, r * .9), 5, '#ffd27a', a);
+    const n = [16, 9, 5][this.leve || 0], pt = (g, h) => [x + Math.cos(g) * r, h, Math.sin(g) * r]; // descargas correndo pela frente da onda
+    for (let i = 0; i < n; i++) { const g = .3 + (i + R()) / n * 2.5, h = R() * 1.3; this.arco(pt(g, h), pt(g + (R() - .5) * .5, h + .4 + R() * 1.2), .02 + r * .0022, .5 + r * .03, 0, a * .9, 5); }
+  }
+  /** Repulsão Celeste na palma: bolha de eletricidade com faíscas curtas. */
+  palma(x, y, z, r, t) {
+    this.casca(x, y, z, r, t * 6, .85, '#e89a1c', '#fff2b8');
+    for (let i = [5, 3, 2][this.leve || 0]; i--;) { const g = R() * TAU, h = g + (R() - .5) * 2, q = 1.1 + R() * .5; this.arco([x + Math.cos(g) * r * .8, y + Math.sin(g) * r * .8, z], [x + Math.cos(h) * r * q, y + Math.sin(h) * r * q, z], r * .035, r * .4, t, .9, 4); }
+  }
 
   /** Vagalhão da Maré Alta. s = 1 vai para longe; s = -1 vem na direção do jogador. */
   vaga(x, z, larg, alt, a, s = 1) {
