@@ -84,3 +84,4 @@ body:not(.toque) #tecnicas { gap: 3px; } body:not(.toque) #tecnicas li { padding
 /* Quinze poderes: linhas mais finas no computador e oito linhas de duas colunas no celular deitado */
 @media (max-height: 760px) { body:not(.toque) #tecnicas li { padding-block: 1px; font-size: 13px; } }
 @media (max-height: 420px) { .toque #tecnicas { gap: 2px 5px; } .toque.camera #tecnicas li { padding-block: 1px; line-height: 1.05; } .toque.camera #tecnicas .ges { font-size: 11.5px; line-height: 1.15; } .toque:not(.camera) #tecnicas li { min-height: 31px; padding-block: 0; } }
+#tecnicas li[hidden] { display: none; }

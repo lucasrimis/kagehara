@@ -73,14 +73,16 @@ export class Jogo {
   /** Os poderes estão saindo em 3D? */
   get em3d() { return !!this.ef?.ok; }
   custo(id) { return Math.round(TECNICAS[id].custo * (ELEMENTO[id] === this.natureza ? DESCONTO : 1)); }
+  /** Na luta e no duelo, só os poderes da natureza escolhida; no treino, todos. */
+  temPoder(id) { return this.livre || ELEMENTO[id] === this.natureza; }
   zerar() {
     this.ef?.zerar(); this.dicaT = 0;
-    Object.assign(this, { modo: 'menu', t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [],
+    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [],
       arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, vaga: null, vagaRival: null, lama: null, lamaT: 0, giro: null, dragao: null, arcos: [], raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
   }
   comecar(modo) {
     this.zerar(); this.modo = modo; this.som.tensao = 1;
-    if (modo === 'treino') { this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda();
+    if (modo === 'treino') { this.livre = true; this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda();
   }
   proximaOnda() {
     this.onda++; this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = this.onda >= 3 ? 2 : 1; this.som.tocar('onda');
@@ -129,6 +131,7 @@ export class Jogo {
   }
   tecnica(id) {
     const T = TECNICAS[id]; if (!this.pode() || !T) return false;
+    if (!this.temPoder(id)) { this.som.tocar('negado'); this.texto(t('Só a natureza {0} usa esse poder', t(NATUREZAS[ELEMENTO[id]].nome)), this.W / 2, this.H * .7, '#f6ead0'); return false; }
     if (this.carga || this.sopro) return false;
     const custo = this.custo(id); if (this.ki < custo && this.modo !== 'treino') { this.som.tocar('negado'); this.texto('Chakra insuficiente', this.W / 2, this.H * .7, '#f6ead0'); return false; }
     this.ki -= custo; if (this.modo === 'treino') this.ki = 100;
