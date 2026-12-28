@@ -142,6 +142,10 @@ const MALHAS = {
     const p = (i, j) => { const u = i / n * 2 - 1, k = (1 - u * u * .4) * (.9 + .1 * Math.sin(u * 17) * Math.sin(u * 6 + 1)), [y, z, w] = perfil[j]; return P4(u, y * k, z * k - u * u * 1.2 + Math.sin(u * 11) * .12, w); };
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) tri(l, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)); return l;
   },
+  veu() { // cortina de água: arqueada, com o peso crescendo de cima para baixo para a água cair
+    const l = [], n = 28, m = 10, p = (i, j) => { const u = i / n * 2 - 1, y = j / m; return P4(u, y, u * u * -.35 + Math.sin(u * 13) * .05 * (1 - y) + (1 - y) ** 3 * -.18, 1 - y); };
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) tri(l, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)); return l;
+  },
   onda() { const l = [], n = 40, m = 7, p = (i, j) => { const a = Math.PI * i / n, e = j / m; return P4(Math.cos(a) * Math.cos(e * 1.1), e, Math.sin(a) * Math.cos(e * 1.1)); }; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) tri(l, p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)); return l; },
 };
 const ACO = 0, PANO = 1, PAPEL = 2, PEDRA = 3, DOBRA = 4, FIO = 5, ONDA = 6, AGUA = 7, MAX = 1500, N = 14;
@@ -317,6 +321,26 @@ export class Efeitos {
   rocha(x, y, z, r, giro, brasa = 0) {
     const c = Math.cos(giro), s = Math.sin(giro), q = Math.cos(giro * .6 + 1), w = Math.sin(giro * .6 + 1); this.malha('rocha', PEDRA, [x, y, z], [c * r, 0, s * r], [s * w * r, q * r, -c * w * r], [-s * q * r, w * r, c * q * r], { s: 120, a: brasa * .8 });
     if (brasa) this.luz(x, y - r, z, r * 4, '#e8b070', .5 * brasa);
+  }
+  /** Pedras que se juntam em volta da mão: uma grande no meio e outras orbitando, com poeira quente entre elas. */
+  granito(x, y, z, r, t) {
+    this.rocha(x, y, z, r * .72, t * .6, .8); const n = [7, 5, 4][this.leve || 0];
+    for (let i = 0; i < n; i++) { const g = i / n * TAU + t * 1.7, h = Math.sin(i * 2.4 + t * 1.3) * .75; this.rocha(x + Math.cos(g) * r, y + h * r * .8, z + Math.sin(g) * r * .4, r * (.2 + (i * 37 % 5) * .035), t * 2 + i * 9, 0); }
+    this.brilho(0, x, y, z + .1, r * 1.8, '#d9a066', .3);
+  }
+  bolha(x, y, z, r, t) { this.volume(2, [x, y, z], r, { giro: t * .8, a: .62, cor: '#1f86b8', cor2: '#c4f1ff', s: 3 }); this.brilho(0, x - r * .38, y + r * .42, z - r * .3, r * .22, '#ffffff', .7); this.luz(x, y, z, r * 3, '#7fd6ff', .5); }
+  veu(x, z, l, h, a) { this.malha('veu', AGUA, [x, 0, z], [l, 0, 0], [0, h, 0], [0, 0, 1], { a: a * .6, cor: '#2a8fc0', cor2: '#a9e4f7' }); this.luz(x, .4, z, 4, '#8fdcf5', .5 * a);
+    const t = performance.now() / 1000; for (let i = [150, 70, 30][this.leve || 0]; i--;) { // fios de água caindo na frente da cortina
+      const u = (i * .618) % 1, k = (t * (1.1 + (i * .37) % .6) + i * .271) % 1, px = x + (u * 2 - 1) * l * .95, y = h * (1 - k * k), y2 = Math.min(h, y + .5 + k * .7); this.risco([px, y, z - .06], [px, y2, z - .06], i % 3 ? .05 + (i % 4) * .02 : .012, i % 3 ? '#8fd6f5' : '#f4fcff', a * (i % 3 ? .13 + k * .12 : .25 + k * .4)); }
+    for (let i = -4; i <= 4; i++) this.brilho(2, x + i * l * .23, .1, z - .1, .32, '#e6f8ff', .4 * a, (i + 5) / 9, .3); }
+  /** Cinzas Vivas: antes de acender, uma nuvem escura com brasas; depois, línguas de fogo rentes ao chão. */
+  cinzas(c, dt) {
+    const px = () => c.x + (R() - .5) * c.larg * 1.8, pz = () => c.z + (R() - .5) * 3.6, vivo = c.t > c.acende;
+    if (c.t < c.max - .6) {
+      for (let i = this._qtd(vivo ? 12 : 55, dt); i--;) this.solta({ k: 2, x: px(), y: vivo ? .8 : 1.8 - c.t * 1.4 + R(), z: pz(), vx: (R() - .5), vy: vivo ? 1 : -.7, max: .7 + R() * .6, r: .35, cresce: .7, a: .5, cor: '#3b3330' });
+      for (let i = this._qtd(vivo ? 45 : 35, dt); i--;) this.solta({ k: 3, x: px(), y: .1 + R() * (vivo ? .4 : 1.8), z: pz(), vx: (R() - .5) * 1.5, vy: vivo ? 1 + R() * 2 : .2, max: .5 + R() * .7, r: .014 + R() * .014, cor: '#ff9a3a', turb: 12, arrasto: 1 });
+      if (vivo) for (let i = this._qtd(110, dt); i--;) this.solta({ k: 1, x: px(), y: .12, z: pz(), vx: (R() - .5) * .4, vy: 1 + R() * 1.3, max: .3 + R() * .4, r: .2 + R() * .22, a: .8, cor: R() < .5 ? '#ff6a14' : '#ff9a2a', arrasto: .5 });
+    }
   }
   /** Eletricidade correndo pelo corpo de quem foi agarrado. */
   descarga(x, y, z, alt, t) { for (let i = 0; i < 4; i++) this.arco([x + (R() - .5) * .5, y + alt * R(), z], [x + (R() - .5) * 1.5, y + alt * R(), z - .1], .02, .35, t, .9, 4); }
