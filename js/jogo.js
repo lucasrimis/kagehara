@@ -434,10 +434,20 @@ export class Jogo {
       if (!this.fila.length && !this.inimigos.length && (this.espera += dt) > 2) { if (this.onda >= ONDAS.length) this.acabar(true); else { this.vida = Math.min(100, this.vida + 25); this.proximaOnda(); } }
     }
   }
+  /** Ponto que comanda a mira: a mão, ou o meio entre as duas. */
+  _guia(ms, dt) {
+    if (ms.length > 1) {
+      if (!this._par && this._alvoMao) this._alvoMao.n = -1; // a segunda mão acabou de chegar: sem embalo
+      this._par = { x: (ms[0].x + ms[1].x) / 2, y: (ms[0].y + ms[1].y) / 2, t: 0, dif: null }; return this._par;
+    }
+    const m = ms[0], p = this._par; if (!p) return m;
+    // Uma das mãos sumiu: a mira não pula; por um instante ela só acompanha a que ficou e depois vai até ela.
+    p.dif ||= { x: p.x - m.x, y: p.y - m.y }; p.t += dt; const f = lim(1 - (p.t - .4) / .3, 0, 1); if (!f) this._par = null;
+    return { x: m.x + p.dif.x * f, y: m.y + p.dif.y * f };
+  }
   _maos(dt) {
-    const ms = this.entrada.maos; if (!ms.length) { this.mira.vel *= .8; return; }
-    // Com duas mãos, siga a que estiver mais próxima da mira atual.
-    const m = ms.reduce((a, b) => Math.hypot(a.x - this.mira.x, a.y - this.mira.y) <= Math.hypot(b.x - this.mira.x, b.y - this.mira.y) ? a : b);
+    const ms = this.entrada.maos; if (!ms.length) { this.mira.vel *= .8; this._par = null; return; }
+    const m = this._guia(ms, dt);
     // Leituras espaçadas (aparelho lento): a mira continua o movimento da mão entre uma leitura e outra, em vez de parar e saltar.
     const T = this.entrada.camera ? this.entrada.intervalo || .06 : 0, q = this._alvoMao ||= { x: m.x, y: m.y, vx: 0, vy: 0, n: -1, idade: 0 };
     q.idade += dt;
@@ -771,9 +781,13 @@ export class Jogo {
   _linhas(alfa) { const c = this.c, { W, H } = this; c.fillStyle = `rgba(29,26,28,${alfa * .8})`; for (let i = 0; i < 34; i++) { const a = R() * 6.28, d = W * (.42 + R() * .12), x = W / 2 + Math.cos(a) * d, y = H / 2 + Math.sin(a) * d * .75, e = .012; A.forma(c, [[x, y], [W / 2 + Math.cos(a - e) * W, H / 2 + Math.sin(a - e) * W], [W / 2 + Math.cos(a + e) * W, H / 2 + Math.sin(a + e) * W]], c.fillStyle); } }
   _desMaos() {
     const c = this.c, ms = this.entrada.maos, uma = ms.length === 1, m = this.mira;
-    if (uma && !this.carga) { const e = this.alvoEm(m.x, m.y); if (e) { const p = this.proj(e.x, e.y + e.alt * .55, e.z), r = Math.max(22, p.e * e.alt * .42); c.strokeStyle = '#ffc247'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(p.x, p.y, r, i * 1.571 + .3 + this.t, i * 1.571 + 1.15 + this.t); c.stroke(); } } }
+    if (ms.length && !this.carga) { const e = this.alvoEm(m.x, m.y); if (e) { const p = this.proj(e.x, e.y + e.alt * .55, e.z), r = Math.max(22, p.e * e.alt * .42); c.strokeStyle = '#ffc247'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(p.x, p.y, r, i * 1.571 + .3 + this.t, i * 1.571 + 1.15 + this.t); c.stroke(); } } }
+    if (ms.length > 1) { // um ponto em cada mão e a mira no meio
+      c.lineCap = 'round'; for (const h of ms) for (const [r, cor] of [[.011, A.NANQUIM], [.007, '#ffb238']]) { c.fillStyle = cor; c.beginPath(); c.arc(h.x, h.y, this.H * r, 0, 7); c.fill(); }
+      this._desMira(m.x, m.y, true, false);
+    }
     for (const h of ms) {
-      const u = this.H * .115; if (this.mostrarMaos) A.desenharMao(c, h.pts, u); else this._desMira(uma ? m.x : h.x, uma ? m.y : h.y, !uma, uma && this.entrada.camera && h.sinal === 'punho');
+      const u = this.H * .115; if (this.mostrarMaos) A.desenharMao(c, h.pts, u); else if (uma) this._desMira(m.x, m.y, false, this.entrada.camera && h.sinal === 'punho');
       if (this.mostrarMaos && uma && !this.carga && h.sinal === 'punho' && this.recarga <= 0) A.desenharArma(c, this.arma, h.x, h.y - u * .7, u * 1.9, .35);
     }
     if (this.sopro && !this.em3d) { const k = Math.min(1, this.sopro.t / .6); A.bolaFogo(c, lim(m.x, this.W * .12, this.W * .88), lim(m.y, this.H * .3, this.H * .7), this.H * .36 * k * k + 4, this.t); }
