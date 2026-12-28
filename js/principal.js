@@ -1,12 +1,12 @@
 import { Jogo, ARMAS, TECNICAS, TREINO } from './jogo.js';
-import { MotorGestos, SELOS, NOMES_SELO } from './gestos.js';
+import { MotorGestos, COMBOS, NOMES_SELO } from './gestos.js';
 import { iconeArma, iconeSelo, poseEm, prepararCla, urlPincelada } from './arte.js';
 import { Rastreador } from './rastreio.js';
 import { Voz } from './voz.js';
 import { Som } from './som.js';
 import { Rede, explicar, limparCodigo } from './rede.js';
 import { Duelo } from './duelo.js';
-import { NATUREZAS, ELEMENTO, perdePara, guardar } from './natureza.js';
+import { NATUREZAS, ELEMENTO, PODERES, perdePara, guardar } from './natureza.js';
 import { t, idioma, local, traduzirPagina, trocarIdioma } from './idioma.js';
 traduzirPagina();
 const $ = s => document.querySelector(s), som = new Som(), motor = new MotorGestos();
@@ -16,8 +16,8 @@ const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('
 const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
 // Celular com pouca memória ou poucos núcleos já começa no modo mais leve. ?fraco=1 na página força, para testar.
 const memoria = navigator.deviceMemory || 8, fraco = new URLSearchParams(location.search).get('fraco') === '1' || (toque && (memoria <= 4 || (navigator.hardwareConcurrency || 8) <= 4));
-const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', muralha: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
-const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', muralha: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
+const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', combo: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
+const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', combo: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
 const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas da lista de poderes');
 for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('aria-pressed', b.dataset.l === idioma); b.onclick = () => trocarIdioma(b.dataset.l); }
 const jogo = new Jogo($('#tela'), som, {
@@ -33,11 +33,14 @@ let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeig
 /* HUD */
 const TECLAS = '1234567890-=rtyuiofg';
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
-// No celular com câmera, o movimento de cada poder aparece em emoji; os selos usam as duas mãos.
+// Combinação de sinais de cada poder. No celular com câmera ela aparece em emoji.
+const COMBO = {}; for (const l of Object.values(PODERES)) l.forEach((id, i) => { COMBO[id] = i; });
 const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
-const gestoDe = (id, T) => SELOS[id] ? '2× ' + SELOS[id].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join('›') : '<i>🗣️</i>' + (id === 'repulsao' ? '›<i>✋✋</i>' : T.carga ? '›' + LANCAR : '');
+const sinalUnico = i => i === COMBOS.length - 1; // uma palma e um punho ao mesmo tempo
+const gestoDe = id => (sinalUnico(COMBO[id]) ? '' : '2× ') + COMBOS[COMBO[id]].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join(sinalUnico(COMBO[id]) ? '+' : '›');
+const iconesDe = id => sinalUnico(COMBO[id]) ? `<img src="${iconeSelo('palma', 'punho')}" alt="${t('Uma palma e um punho')}" title="${t('Uma palma e um punho')}">` : COMBOS[COMBO[id]].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('');
 $('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small><span class="ges">${['☝️', '✌️', `3 ${t('dedos')}`][i]}</span><span class="ges lancar">${LANCAR}</span></li>`).join('');
-$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${T.por === 'voz' ? `<span><q>${idioma === 'de' ? t(T.nome) : t(T.nome).toLowerCase()}</q> ${T.mais ? t(T.mais) : ''}</span>` : SELOS[id].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('')}</span><span class="como tec">${t('tecla')} ${TECLAS[i].toUpperCase()}</span><span class="ges">${gestoDe(id, T)}</span></li>`).join('');
+$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${iconesDe(id)}${T.mais ? `<em>${t(T.mais)}</em>` : ''}</span><span class="como tec">${t('tecla')} ${TECLAS[i].toUpperCase()}</span><span class="ges">${gestoDe(id)}</span></li>`).join('');
 const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
 const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
 function hud() {
@@ -45,13 +48,13 @@ function hud() {
   por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : t('Onda {0} de 5', jogo.onda)); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
   for (const li of el.tecs) {
-    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < jogo.custo(id)); li.hidden = !jogo.temPoder(id); li.classList.toggle('minha', jogo.livre && ELEMENTO[id] === jogo.natureza); por(li.querySelector('.custo'), String(jogo.custo(id)));
-    if (SELOS[id]) { const s = motor.sequencia; let n = 0; for (let k = Math.min(SELOS[id].length, s.length); k > 0; k--) if (SELOS[id].slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } for (const q of ['img', '.ges i']) li.querySelectorAll(q).forEach((im, i) => im.classList.toggle('feito', i < n)); }
+    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < jogo.custo(id)); li.hidden = !jogo.temPoder(id); li.classList.toggle('minha', jogo.livre && ELEMENTO[id] === jogo.natureza); li.classList.toggle('outra', jogo.livre && ELEMENTO[id] !== jogo.natureza); por(li.querySelector('.custo'), String(jogo.custo(id)));
+    if (!li.hidden && !sinalUnico(COMBO[id])) { const s = motor.sequencia, seq = COMBOS[COMBO[id]]; let n = 0; for (let k = Math.min(seq.length, s.length); k > 0; k--) if (seq.slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } for (const q of ['img', '.ges i']) li.querySelectorAll(q).forEach((im, i) => im.classList.toggle('feito', i < n)); }
   }
   const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), t(ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa')); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
   el.treino.hidden = jogo.modo !== 'treino';
   if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${t(toque && !camera ? NOMES_TOQUE[p[0]] : p[1])}` : t('Treino completo')); por($('#treino p'), t(p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.')); $('#pular').hidden = !p; }
-  let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = t('Conexão instável: esperando o rival…'); else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = t('Mostre suas mãos para a câmera'); else if (!rastreador.corpo) a = t('Afaste-se um pouco: preciso ver seu rosto e ombros'); else if (motor.modo === 'selos') a = motor.sequencia.length ? t('Selos: ') + motor.sequencia.map(s => t(NOMES_SELO[s])).join(' › ') : Object.keys(SELOS).some(id => jogo.temPoder(id)) ? t('Duas mãos: modo selos') : ''; }
+  let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = t('Conexão instável: esperando o rival…'); else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = t('Mostre suas mãos para a câmera'); else if (!rastreador.corpo) a = t('Afaste-se um pouco: preciso ver seu rosto e ombros'); else if (motor.modo === 'selos') a = motor.sequencia.length ? t('Selos: ') + motor.sequencia.map(s => t(NOMES_SELO[s])).join(' › ') : t('Duas mãos: modo selos'); }
   por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
 }
 
@@ -62,8 +65,8 @@ function gesto(ev) {
   else if (ev.tipo === 'lancar') jogo.arremessar(naTela(ev.x, ev.y));
   else if (ev.tipo === 'palmas') { if (jogo.repelir()) motor.sequencia = []; }
   else if (ev.tipo === 'empurrar') { if (jogo.carga) jogo.soltar(); }
-  else if (ev.tipo === 'selo') som.tocar('selo');
-  else if (ev.tipo === 'tecnica') jogo.tecnica(ev.id);
+  else if (ev.tipo === 'selo') { som.tocar('selo'); if (ev.nome === 'palma' && motor.sequencia.at(-2) === 'punho' && jogo.carga) { motor.sequencia = []; jogo.arremessar(jogo.mira); } } // com o poder na mão, fechar e abrir as duas também solta
+  else if (ev.tipo === 'tecnica') { jogo.feitos.add('combo'); if (!jogo.carga) jogo.tecnica(PODERES[jogo.natureza][ev.i]); }
 }
 const naTela = (x, y) => ({ x: ((x - .5) / .72 + .5) * jogo.W, y: ((y - .5) / .74 + .5) * jogo.H });
 function lerCamera(agora) {

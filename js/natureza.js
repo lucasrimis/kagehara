@@ -8,6 +8,14 @@ export const NATUREZAS = {
 };
 /** Natureza de cada poder. Armas ninja levam a natureza de quem as lança. */
 export const ELEMENTO = { brasa: 'fogo', fogo: 'fogo', semente: 'fogo', dragao: 'fogo', cinzas: 'fogo', brasas: 'fogo', tufao: 'vento', espiral: 'vento', garcas: 'vento', garca: 'vento', colosso: 'vento', raio: 'raio', punho: 'raio', trovao: 'raio', muralha: 'pedra', lama: 'pedra', rocha: 'pedra', granito: 'pedra', lua: 'mare', bolha: 'mare', veu: 'mare', repulsao: 'raio', mare: 'mare' };
+/** Poder de cada combinação de sinais, na ordem de COMBOS (gestos.js). A mesma combinação muda de poder conforme a natureza. */
+export const PODERES = {
+  fogo: ['brasa', 'semente', 'dragao', 'cinzas'],
+  vento: ['garcas', 'tufao', 'colosso', 'espiral'],
+  raio: ['repulsao', 'raio', 'trovao', 'punho'],
+  pedra: ['muralha', 'lama', 'rocha', 'granito'],
+  mare: ['veu', 'lua', 'mare', 'bolha'],
+};
 export const perdePara = n => Object.keys(NATUREZAS).find(k => NATUREZAS[k].vence === n);
 /** Força de um golpe da natureza a contra alguém da natureza d. */
 export const fator = (a, d) => !NATUREZAS[a] || !NATUREZAS[d] ? 1 : NATUREZAS[a].vence === d ? 1.4 : NATUREZAS[d].vence === a ? .7 : 1;

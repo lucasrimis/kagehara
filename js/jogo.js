@@ -48,7 +48,7 @@ export const TREINO = [
   ['acerto', 'Feche a mão e abra rápido', 'Com uma mão só, mire em um boneco, feche a mão e abra para lançar.', 'Mire e clique para lançar.'],
   ['arma', 'Troque de arma', 'Com uma mão só, mostre 1 dedo (kunai), 2 (shuriken) ou 3 (papel bomba) por um instante.', 'Use as teclas Q, W e E.'],
   ['esquiva', 'Desvie com o corpo', 'Incline o tronco para um lado, até a cena acompanhar.', 'Segure A ou D.'],
-  ['muralha', 'Faça selos com as duas mãos', 'As duas mãos com o mesmo sinal: Chifre (indicador e mínimo) e depois Pedra (punhos).', 'Aperte 2.'],
+  ['combo', 'Faça sinais com as duas mãos', 'As duas mãos com o mesmo sinal: Chifre (indicador e mínimo) e depois Pedra (punhos). Cada poder da sua natureza tem a própria combinação.', 'Aperte 2.'],
   ['brasa', 'Diga “bola de fogo”', 'Mire com a mão: a bola cresce, voa até o inimigo e explode.', 'Aperte 1.'],
   ['semente', 'Diga “semente solar”', 'A energia se junta na sua palma.', 'Aperte 4.'],
   ['soltar', 'Solte a técnica', 'Feche e abra a mão, ou empurre a palma para a câmera.', 'Clique para soltar.'],
@@ -139,6 +139,7 @@ export class Jogo {
     const T = TECNICAS[id]; if (!this.pode() || !T) return false;
     if (!this.temPoder(id)) { this.som.tocar('negado'); this.texto(t('Só a natureza {0} usa esse poder', t(NATUREZAS[ELEMENTO[id]].nome)), this.W / 2, this.H * .7, '#f6ead0'); return false; }
     if (this.carga || this.sopro) return false;
+    if (id === 'muralha') this.feitos.add('combo'); // no treino sem câmera, a tecla 2 vale pela combinação
     if (id === 'bolha' && (!this.alvoMirado() || this.alvoMirado().preso || this.bolha)) { this.som.tocar('negado'); this.texto('Ninguém para prender', this.W / 2, this.H * .7, '#f6ead0'); return false; }
     const custo = this.custo(id); if (this.ki < custo && this.modo !== 'treino') { this.som.tocar('negado'); this.texto('Chakra insuficiente', this.W / 2, this.H * .7, '#f6ead0'); return false; }
     this.ki -= custo; if (this.modo === 'treino') this.ki = 100;

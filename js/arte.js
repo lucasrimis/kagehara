@@ -578,7 +578,7 @@ export function desenharMao(c, pts, u, braco = true) {
   }
 }
 export function poseEm(nome, x, y, u, espelho = false) { return POSES[nome].map(p => ({ x: x + (espelho ? -p.x : p.x) * u, y: y + (p.y + .6) * u, z: p.z })); }
-export function iconeSelo(nome) {
-  return sprite(108, 72, c => { for (const l of [0, 1]) desenharMao(c, poseEm(nome, l ? 78 : 30, 49, 31, !!l), 31, false); }).toDataURL();
+export function iconeSelo(nome, outra = nome) {
+  return sprite(108, 72, c => { for (const l of [0, 1]) desenharMao(c, poseEm(l ? outra : nome, l ? 78 : 30, 49, 31, !!l), 31, false); }).toDataURL();
 }
 export function iconeArma(i) { return sprite(84, 84, c => desenharArma(c, i, 42, 42, i === 1 ? 72 : 62, i === 1 ? .3 : .6)).toDataURL(); }

@@ -39,16 +39,19 @@ export const POSES = {
   chifre: criarMao([1, 0, 0, 1]), um: criarMao([1, 0, 0, 0]), tres: criarMao([1, 1, 1, 0]),
 };
 
-export const SELOS = {
-  muralha: ['chifre', 'punho'],
-  raio: ['palma', 'lamina', 'chifre'],
-};
+/**
+ * Combinações de sinais com as duas mãos. As três primeiras são sequências (as duas mãos com o mesmo sinal);
+ * a última é um gesto só: uma palma e um punho ao mesmo tempo.
+ * Nenhuma pode terminar com outra inteira, senão a mais curta dispararia antes.
+ */
+export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['palma', 'punho']];
+const MISTO = 3, FIRME = 200, FIRME_MISTO = 450; // ms parado no sinal; o misto pede mais, para não sair sem querer
 export const NOMES_SELO = { lamina: 'Lâmina', punho: 'Pedra', palma: 'Céu', chifre: 'Chifre' };
 const SINAL_ARMA = { um: 0, lamina: 1, tres: 2 };
 
 /**
  * Regra central: DUAS mãos na câmera = selos; UMA mão = armas.
- * atualizar(mãos, ms) devolve eventos: arma, lancar, palmas (contínuo), empurrar, selo, tecnica.
+ * atualizar(mãos, ms) devolve eventos: arma, lancar, palmas (contínuo), empurrar, selo, tecnica (i = posição em COMBOS).
  */
 export class MotorGestos {
   constructor() { this.zerar(); }
@@ -82,15 +85,15 @@ export class MotorGestos {
         if (t - this.palmasVistas > 200) this.palmasDesde = t;
         this.palmasVistas = t; if (t - this.palmasDesde >= 120) ev.push({ tipo: 'palmas' });
       }
-      const s = maos[0].sinal === maos[1].sinal && NOMES_SELO[maos[0].sinal] ? maos[0].sinal : null;
-      if (this._segurar(s, t, 200) && this.sequencia.at(-1) !== s) {
+      const [a, b] = [maos[0].sinal, maos[1].sinal], misto = (a === 'palma' && b === 'punho') || (a === 'punho' && b === 'palma');
+      const s = misto ? 'misto' : a === b && NOMES_SELO[a] ? a : null;
+      if (!this._segurar(s, t, misto ? FIRME_MISTO : FIRME)) return ev;
+      if (misto) { this.sequencia = []; ev.push({ tipo: 'tecnica', i: MISTO }); return ev; }
+      if ( this.sequencia.at(-1) !== s) {
         this.sequencia = [...this.sequencia, s].slice(-4); this.ultimoSelo = t;
         ev.push({ tipo: 'selo', nome: s });
-        for (const [id, seq] of Object.entries(SELOS)) {
-          if (seq.every((x, i) => this.sequencia[this.sequencia.length - seq.length + i] === x)) {
-            this.sequencia = []; ev.push({ tipo: 'tecnica', id }); break;
-          }
-        }
+        const i = COMBOS.findIndex((seq, n) => n !== MISTO && seq.every((x, k) => this.sequencia[this.sequencia.length - seq.length + k] === x));
+        if (i >= 0) { this.sequencia = s === 'palma' ? [s] : []; ev.push({ tipo: 'tecnica', i }); }
       }
       return ev;
     }
