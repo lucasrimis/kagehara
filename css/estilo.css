@@ -85,6 +85,11 @@ body:not(.toque) #tecnicas { gap: 3px; } body:not(.toque) #tecnicas li { padding
 @media (max-height: 760px) { body:not(.toque) #tecnicas li { padding-block: 1px; font-size: 13px; } }
 @media (max-height: 420px) { .toque #tecnicas { gap: 2px 5px; } .toque.camera #tecnicas li { padding-block: 1px; line-height: 1.05; } .toque.camera #tecnicas .ges { font-size: 11.5px; line-height: 1.15; } .toque:not(.camera) #tecnicas li { min-height: 31px; padding-block: 0; } }
 #tecnicas li[hidden] { display: none; }
-/* Combinações: no treino, só os poderes da natureza escolhida mostram os sinais; os outros saem por voz. */
+/* Combinações: no treino com câmera, só os 4 poderes escolhidos mostram os sinais; os outros saem por voz. */
 .como.cam em { font-style: normal; align-self: center; } #tecnicas li.outra .como.cam, #tecnicas li.outra .ges { display: none !important; }
-body:not(.toque) #tecnicas li:not(.minha):not(.outra) .como.cam img { height: 34px; }
+body:not(.toque) #tecnicas li:not(.escolhida):not(.outra) .como.cam img { height: 34px; }
+.escolhendo #tecnicas li { pointer-events: auto; cursor: pointer; } .escolhendo #tecnicas li.minha { box-shadow: none; } .escolhendo #tecnicas li.escolhida { box-shadow: inset 0 0 0 2px var(--cor); } .escolhendo #tecnicas li.outra:hover { background-color: #e9d3b4; }
+#dicaGestos { display: block; margin-bottom: 9px; font-size: .88em; } #dicaGestos:empty { display: none; }
+/* No celular a dica fica acima da lista, para o painel do treino não encostar na telinha da câmera. */
+.toque #dicaGestos { position: fixed; left: calc(10px + env(safe-area-inset-left)); top: 100px; width: 226px; margin: 0; font-size: 11.5px; line-height: 1.25; text-shadow: var(--halo); }
+.toque.escolhendo #treino { width: 340px; font-size: 12.5px; } .toque.escolhendo #treino button { padding-block: 9px; }

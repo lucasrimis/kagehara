@@ -35,6 +35,11 @@ const TECLAS = '1234567890-=rtyuiofg';
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
 // Combinação de sinais de cada poder. No celular com câmera ela aparece em emoji.
 const COMBO = {}; for (const l of Object.values(PODERES)) l.forEach((id, i) => { COMBO[id] = i; });
+// Treino com câmera: a pessoa escolhe os 4 poderes que saem por gesto, um para cada combinação. Começa com os da natureza dela.
+let escolha = [], escolhaDe = '';
+const escolhidos = () => { if (escolhaDe !== jogo.natureza) { escolhaDe = jogo.natureza; escolha = [...PODERES[escolhaDe]]; } return escolha; };
+const escolher = id => { escolhidos()[COMBO[id]] = id; motor.sequencia = []; som.tocar('selo'); };
+const escolhendo = () => camera && jogo.modo === 'treino';
 const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
 const sinalUnico = i => i === COMBOS.length - 1; // uma palma e um punho ao mesmo tempo
 const gestoDe = id => (sinalUnico(COMBO[id]) ? '' : '2× ') + COMBOS[COMBO[id]].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join(sinalUnico(COMBO[id]) ? '+' : '›');
@@ -48,11 +53,12 @@ function hud() {
   por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : t('Onda {0} de 5', jogo.onda)); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
   for (const li of el.tecs) {
-    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < jogo.custo(id)); li.hidden = !jogo.temPoder(id); li.classList.toggle('minha', jogo.livre && ELEMENTO[id] === jogo.natureza); li.classList.toggle('outra', jogo.livre && ELEMENTO[id] !== jogo.natureza); por(li.querySelector('.custo'), String(jogo.custo(id)));
+    const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < jogo.custo(id)); li.hidden = !jogo.temPoder(id); li.classList.toggle('minha', jogo.livre && ELEMENTO[id] === jogo.natureza); { const e = escolhendo(), sim = e && escolhidos()[COMBO[id]] === id; li.classList.toggle('escolhida', sim); li.classList.toggle('outra', e && !sim); if (e) li.setAttribute('aria-pressed', sim); else li.removeAttribute('aria-pressed'); } por(li.querySelector('.custo'), String(jogo.custo(id)));
     if (!li.hidden && !sinalUnico(COMBO[id])) { const s = motor.sequencia, seq = COMBOS[COMBO[id]]; let n = 0; for (let k = Math.min(seq.length, s.length); k > 0; k--) if (seq.slice(0, k).every((x, i) => s[s.length - k + i] === x)) { n = k; break; } for (const q of ['img', '.ges i']) li.querySelectorAll(q).forEach((im, i) => im.classList.toggle('feito', i < n)); }
   }
   const ch = jogo.inimigos.find(e => e.tipo === 'mestre' || e.tipo === 'rival'); el.chefe.hidden = !ch; if (ch) por($('#nomeChefe'), t(ch.tipo === 'rival' ? 'Rival' : 'Mestre Mariposa')); if (ch) el.chefe.querySelector('i').style.clipPath = `inset(0 ${100 - Math.max(0, ch.vida / ch.max) * 100}% 0 0)`;
   el.treino.hidden = jogo.modo !== 'treino';
+  document.body.classList.toggle('escolhendo', escolhendo()); por($('#dicaGestos'), escolhendo() ? t(toque ? 'Toque nos poderes da lista para escolher quais saem por gesto.' : 'Clique nos poderes da lista para escolher quais saem por gesto.') : '');
   if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${t(toque && !camera ? NOMES_TOQUE[p[0]] : p[1])}` : t('Treino completo')); por($('#treino p'), t(p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.')); $('#pular').hidden = !p; }
   let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = t('Conexão instável: esperando o rival…'); else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = t('Mostre suas mãos para a câmera'); else if (!rastreador.corpo) a = t('Afaste-se um pouco: preciso ver seu rosto e ombros'); else if (motor.modo === 'selos') a = motor.sequencia.length ? t('Selos: ') + motor.sequencia.map(s => t(NOMES_SELO[s])).join(' › ') : t('Duas mãos: modo selos'); }
   por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
@@ -66,7 +72,7 @@ function gesto(ev) {
   else if (ev.tipo === 'palmas') { if (jogo.repelir()) motor.sequencia = []; }
   else if (ev.tipo === 'empurrar') { if (jogo.carga) jogo.soltar(); }
   else if (ev.tipo === 'selo') { som.tocar('selo'); if (ev.nome === 'palma' && motor.sequencia.at(-2) === 'punho' && jogo.carga) { motor.sequencia = []; jogo.arremessar(jogo.mira); } } // com o poder na mão, fechar e abrir as duas também solta
-  else if (ev.tipo === 'tecnica') { jogo.feitos.add('combo'); if (!jogo.carga) jogo.tecnica(PODERES[jogo.natureza][ev.i]); }
+  else if (ev.tipo === 'tecnica') { jogo.feitos.add('combo'); if (!jogo.carga) jogo.tecnica((escolhendo() ? escolhidos() : PODERES[jogo.natureza])[ev.i]); }
 }
 const naTela = (x, y) => ({ x: ((x - .5) / .72 + .5) * jogo.W, y: ((y - .5) / .74 + .5) * jogo.H });
 function lerCamera(agora) {
@@ -97,7 +103,7 @@ addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventList
 document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.ativo() && !duelo.ativo) pausar(); });
 
 for (const b of document.querySelectorAll('#esquiva button')) { b.onpointerdown = () => teclas.add(b.dataset.dir); b.onpointerup = b.onpointercancel = b.onpointerleave = () => teclas.delete(b.dataset.dir); }
-el.tecs.forEach(li => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.tecnica(li.dataset.id); }));
+el.tecs.forEach(li => li.addEventListener('pointerdown', () => { if (!jogo.ativo()) return; if (escolhendo()) escolher(li.dataset.id); else if (toque) jogo.tecnica(li.dataset.id); }));
 el.armas.forEach((li, i) => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.selecionarArma(i); }));
 $('#menuToque').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ac === 'pausa') pausar(); else if (b.dataset.ac === 'som') b.classList.toggle('mudo', som.alternar()); else rastreador?.calibrar(); };
 addEventListener('contextmenu', e => { if (toque) e.preventDefault(); });
