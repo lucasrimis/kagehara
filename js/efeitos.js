@@ -241,6 +241,14 @@ export class Efeitos {
     for (let i = 0; i < 5; i++) ramo([x, .06, z], [x + (r() - .5) * 3.2, .05, z + (r() - .5) * 2], .018, 4, .4, 0);
     this.brilho(0, x, .3, z - .05, 2, '#ffd36a', .8 * forca); this.luz(x, .5, z, 6, '#ffd98a', forca * 1.4);
   }
+  /** Descargas que sobem do chão. k: preparo (0 a 1, depois já brotou); f: força. */
+  brota(x, z, k, f, t) {
+    const subiu = k >= 1, m = [1, .7, .5][this.leve || 0], raio = subiu ? 1.15 : .4 + k * .6;
+    for (let i = Math.ceil(7 * m); i--;) { const g = R() * TAU; this.arco([x, .05, z], [x + Math.cos(g) * raio * 1.4, .05, z + Math.sin(g) * raio * .8], .022, .35, t, (subiu ? .9 : k) * f, 5); } // rachaduras de luz
+    this.brilho(0, x, .15, z - .05, raio * 1.3, '#ffb52e', (subiu ? .75 : k * .6) * f); this.luz(x, .4, z, 7, '#ffd98a', (subiu ? 1.5 : k * .7) * f); if (!subiu) return;
+    for (let i = Math.ceil(6 * m); i--;) { const g = i / Math.ceil(6 * m) * TAU + R() * .7, h = 2 + R() * 1.7, c = Math.cos(g), s = Math.sin(g); this.arco([x + c * .55, .03, z + s * .35], [x + c * (.25 + R() * .9), h, z + s * .4], .05, .75, t, f, 8); if (R() < .5) this.arco([x + c * .5, h * .5, z], [x + c * 1.5, h * .5 + R(), z], .022, .35, t, .8 * f, 4); }
+    this.brilho(0, x, 1.2, z + .1, 1.7, '#ff9d1a', .4 * f);
+  }
   onda(x, r, a) { this.malha('onda', ONDA, [x, 0, 0], [r, 0, 0], [0, Math.min(4.2, 1.6 + r * .16), 0], [0, 0, r], { a, cor: '#ff7f9c', cor2: '#ffe3f0' }); this.perto = Math.min(this.perto, r * .72); this.luz(x, .3, Math.max(1.2, r * .9), 5, '#ff9db4', a * .8); }
 
   /** Vagalhão da Maré Alta. s = 1 vai para longe; s = -1 vem na direção do jogador. */

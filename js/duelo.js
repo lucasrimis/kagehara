@@ -30,8 +30,7 @@ export class Duelo {
     const j = this.j;
     if (id === 'muralha') j.muro.t = j.natureza === 'pedra' ? 5.5 : 4;
     else if (id === 'garcas') this.disparou('garca', 0);
-    else if (id === 'dragao' || id === 'trovao') this.disparou(id, 0);
-    else if (id === 'raio') { this.disparou('raio', 0); j.depois(.75, () => { const e = this.rival; if (!e) return; j.raios = { t: .5, alvos: [{ x: e.x, z: e.z }], semente: R() * 1e4 }; j.som.tocar('raio'); j.tremor = .5; }); }
+    else if (id === 'dragao' || id === 'trovao' || id === 'raio') this.disparou(id, 0);
     else if (id === 'repulsao' || id === 'mare' || id === 'lama') this.disparou(id, 0);
   }
   investir() { const j = this.j; if (this.eu || this.ele || !j.carga) return; const k = j.carga.id; j.carga = null; j.recarga = 1.2; this.eu = { t: 0, k }; this.disparou(k, 0); j.som.tocar('lancar'); }
@@ -53,7 +52,7 @@ export class Duelo {
   _atacado(m) {
     const j = this.j, k = String(m.k), A = ATAQUES[k], e = this.rival; if (!A || !e || this.encerrada || j.modo !== 'duelo') return;
     const x = j.cam.x - num(m.o, -9, 9) / ESPELHO; this.golpeT = .28;
-    if (k === 'raio') { this.marca = { x: j.cam.x, t: 0 }; j.som.tocar('alerta'); return; }
+    if (k === 'raio') { this.marca = { x: j.cam.x, t: 0 }; j.brota = { rival: true, e: null, x: j.cam.x, z: 2.8, t: 0, bat: 0, ini: .75 }; j.som.tocar('alerta'); return; }
     if (k === 'trovao') { this.marca = { x: j.cam.x, t: 0, k }; j.trovao = { rival: true, e: null, x: j.cam.x, z: 2.8, t: 0 }; j.som.tocar('alerta'); j.som.tocar('vento'); return; }
     if (k === 'espiral' || k === 'punho') { this.ele = { t: 0, x: j.cam.x, k }; j.som.tocar('alerta'); return; }
     if (k === 'repulsao') { j.som.tocar('repulsao'); return j.depois(.32, () => { j.tremor = 1; if (j.muro) { j.muro = null; j.som.tocar('pedra'); return this._responder('blo', k); } j.carga = j.sopro = null; this._levar(k); this.afasta = 1; }); }
@@ -117,7 +116,7 @@ export class Duelo {
     if (j.trava > 0 && j.trava < 90 && (j.trava -= dt) <= 0) { j.trava = 0; j.anunciar('Lutem!', '戦', '#b23b2a'); j.som.tocar('onda'); }
     if (this.marca?.k === 'trovao') { // o dragão do rival cai onde eu estava
       if ((this.marca.t += dt) >= 1.1) { const m = this.marca; this.marca = null; if (j.muro) { j.muro = null; j.som.tocar('pedra'); this._responder('blo', 'trovao'); } else if (Math.abs(j.cam.x - m.x) < .85) this._levar('trovao'); else this._esquivei(); }
-    } else if (this.marca && (this.marca.t += dt) > .75) { const m = this.marca; this.marca = null; j.raios = { t: .5, alvos: [{ x: m.x, z: 2.4 }], semente: R() * 1e4 }; j.som.tocar('raio'); j.clarao = .4; j.tremor = .7; if (j.muro) { j.muro = null; this._responder('blo', 'raio'); } else if (Math.abs(j.cam.x - m.x) < .75) this._levar('raio'); else this._esquivei(); }
+    } else if (this.marca && (this.marca.t += dt) > .75) { const m = this.marca; this.marca = null; if (j.muro) { j.muro = null; this._responder('blo', 'raio'); } else if (Math.abs(j.cam.x - m.x) < .75) this._levar('raio'); else this._esquivei(); }
     if (this.ele && (this.ele.t += dt) > .8 && !this.ele.feito) { const q = this.ele; q.feito = true; if (j.muro) { j.muro = null; j.som.tocar('pedra'); j.tremor = .8; this._responder('blo', q.k); } else if (Math.abs(j.cam.x - q.x) < .75) { if (q.k === 'punho') j.som.tocar('punho'); this._levar(q.k); } else this._esquivei(); }
     if (this.ele?.t > 1.15) this.ele = null;
     if (this.eu && ((this.eu.t += dt) > 2.4 || (this.eu.volta && this.eu.t > .8))) this.eu = null;
@@ -141,7 +140,7 @@ export class Duelo {
     if (!this.acabou) this.relogio = setTimeout(() => this.ativo && this._novaRodada(this.n + 1), 3600);
   }
   _aplicarFim(venci) {
-    const j = this.j; if (this.encerrada) return; this.encerrada = true; j.trava = 99; j.carga = j.sopro = null; j.tiros = []; j.vaga = j.vagaRival = j.lama = j.dragao = j.trovao = null; j.lamaT = 0; this.eu = this.ele = this.marca = null; this.ui.rodada();
+    const j = this.j; if (this.encerrada) return; this.encerrada = true; j.trava = 99; j.carga = j.sopro = null; j.tiros = []; j.vaga = j.vagaRival = j.lama = j.dragao = j.trovao = j.brota = null; j.lamaT = 0; this.eu = this.ele = this.marca = null; this.ui.rodada();
     if (venci) { const e = this.rival; if (e) { j.impacto = null; j.inimigos = []; j.som.tocar('explosao'); j.congela = .12; for (let i = 0; i < 26; i++) j.fx.push({ tipo: 'fumo', x: e.x + R() - .5, y: e.alt * R(), z: e.z, vx: (R() - .5) * 4, vy: 1 + R() * 3, vz: 0, t: 0, max: .7 + R() * .9, r: .25 + R() * .45, cor: '#1d1a1c' }); } }
     this.acabou = this.meus >= VITORIAS || this.dele >= VITORIAS;
     j.anunciar(this.acabou ? (venci ? 'Vitória!' : 'Derrota') : venci ? 'Rodada vencida' : 'Rodada perdida', venci ? '勝' : '敗', venci ? '#2c6a62' : '#b23b2a');

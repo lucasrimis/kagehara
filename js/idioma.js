@@ -1,7 +1,7 @@
 // Idiomas do jogo. O texto em português é a chave; cada linha traz [inglês, alemão].
 const D = {
   // técnicas, armas e selos
-  'Bola de Fogo': ['Fireball', 'Feuerball'], 'Muralha de Pedra': ['Stone Wall', 'Steinmauer'], 'Raio Celeste': ['Sky Lightning', 'Himmelsblitz'], 'Semente Solar': ['Sun Seed', 'Sonnensamen'], 'Lua Cortante': ['Moon Blade', 'Mondklinge'],
+  'Bola de Fogo': ['Fireball', 'Feuerball'], 'Muralha de Pedra': ['Stone Wall', 'Steinmauer'], 'Raio Nascente': ['Rising Bolt', 'Steigender Blitz'], 'Semente Solar': ['Sun Seed', 'Sonnensamen'], 'Lua Cortante': ['Moon Blade', 'Mondklinge'],
   'Mil Garças': ['Thousand Cranes', 'Tausend Kraniche'], 'Tufão Esmeralda': ['Emerald Typhoon', 'Smaragdtaifun'], 'Repulsão Celeste': ['Sky Repulsion', 'Himmelsstoß'], 'Chakra Espiral': ['Spiral Chakra', 'Spiralchakra'], 'Maré Alta': ['Great Wave', 'Sturmflut'], 'Punho Relâmpago': ['Lightning Fist', 'Blitzfaust'], 'Espiral Gigante': ['Giant Spiral', 'Riesenspirale'], 'Lama Movediça': ['Quicksand', 'Treibsand'], 'Rocha Flutuante': ['Floating Rock', 'Felsbrocken'], 'Dragão de Fogo': ['Fire Dragon', 'Feuerdrache'], 'Dragão do Trovão': ['Thunder Dragon', 'Donnerdrache'], 'Atolado!': ['Stuck!', 'Versunken!'],
   'Papel bomba': ['Paper bomb', 'Papierbombe'], '+ 2 palmas': ['+ 2 palms', '+ 2 Handflächen'], 'de perto': ['up close', 'aus der Nähe'], 'tecla': ['key', 'Taste'], 'dedo': ['finger', 'Finger'], 'dedos': ['fingers', 'Finger'],
   'Lâmina': ['Blade', 'Klinge'], 'Pedra': ['Stone', 'Stein'], 'Céu': ['Sky', 'Himmel'], 'Chifre': ['Horn', 'Horn'],
