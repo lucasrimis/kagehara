@@ -111,6 +111,15 @@ const MALHAS = {
       for (let i = 0; i < 4; i++) { const y = .26 - i * .15; tri(l, P4(.38 * s, y + .08, -.1, .2), P4(.38 * s, y - .08, -.16, .2), P4((1.05 - i * .1) * s, y * 1.9 + .1, -.75, 1)); }
     } return l;
   },
+  trovao() { // cabeça do trovão: máscara larga de placas, galhada ramificada e barbatanas abertas
+    const l = [], haste = (a, b, r, q = 0) => { for (let i = 0; i < 3; i++) { const g = i * TAU / 3, h = g + TAU / 3, o = (p, w, k, z) => P4(p[0] + Math.cos(w) * k, p[1] + Math.sin(w) * k * .5, p[2] + Math.sin(w) * k, z); tri(l, o(a, g, r, .3), o(a, h, r, .3), o(b, h, q, 1), o(b, g, q, 1)); } };
+    for (const s of [1, -1]) {
+      const T = P4(0, .5, .1, .3), F = P4(0, .3, .62, .7), N = P4(.2 * s, .12, .7, .9), B = P4(.46 * s, .36, .2, .8), J = P4(.5 * s, -.1, .1, .2), Q = P4(.2 * s, -.42, .5, .9), K = P4(0, .12, -.6), V = P4(0, -.36, .1);
+      tri(l, T, B, N, F); tri(l, F, N, P4(0, -.02, .74, 1)); tri(l, B, J, N); tri(l, N, J, Q); tri(l, P4(0, -.46, .55, .8), Q, J, V); tri(l, T, K, B); tri(l, B, K, J); tri(l, J, K, V);
+      const a = [.2 * s, .46, 0], m = [.5 * s, .95, -.35], f = [.42 * s, 1.5, -.7]; haste(a, m, .08, .055); haste(m, f, .055); haste(m, [.98 * s, 1.2, -.4], .05); haste([.35 * s, .7, -.18], [.72 * s, .74, .12], .045); haste([.46 * s, 1.2, -.52], [.16 * s, 1.5, -.42], .035);
+      for (let i = 0; i < 3; i++) tri(l, P4(.44 * s, .2 - i * .16, 0, .2), P4((1.2 - i * .2) * s, .42 - i * .42, -.5, 1), P4(.4 * s, .06 - i * .16, -.25, .4));
+    } return l;
+  },
   gomo() { // anel do corpo: placas sobrepostas, com borda acesa e crista
     const l = [], n = 8, p = (k, r, z, w) => { const a = k * TAU / n + TAU / 16; return P4(Math.cos(a) * r, Math.sin(a) * r, z, w); };
     for (let k = 0; k < n; k++) { tri(l, p(k, .4, .55, 0), p(k + 1, .4, .55, 0), p(k + 1, .6, -.3, .25), p(k, .6, -.3, .25)); tri(l, p(k, .6, -.3, .25), p(k + 1, .6, -.3, .25), p(k + 1, .5, -.42, 1), p(k, .5, -.42, 1)); }
@@ -269,6 +278,24 @@ export class Efeitos {
     this.malha('dragao', DOBRA, c, m(X, k), m(Y, k * y), m(Z, k), { cor: '#a8240c', cor2: '#ff9a2e' }); for (const s of [1, -1]) this.brilho(3, ...em(.3 * s, .25, .3), r * .2, '#fff2b0', 1);
     for (let i = this.leve ? 3 : 6; i--;) { const v = (t * 1.9 + i / 6) % 1; this.brilho(1, ...em((i % 3 - 1) * .35, .25 + v * .45, -.65 - v * .5), r * (.5 + v * .3), '#ff7a1c', .9, i * .17, .1 + v * .55); }
     this.brilho(0, c[0], c[1], c[2] + .4, r * 3, '#ff7a1c', .5); this.luz(...c, r * 8, '#ff8a30', 1.2);
+  }
+  /** Dragão do Trovão: corpo de eletricidade dourada, com um anel de tambores acesos girando no pescoço. */
+  trovao(nos, r, t, cabeca) {
+    const n = nos.length; if (n < 2) return; const m = (v, k) => v.map(c => c * k), un = v => { const h = Math.hypot(...v) || 1; return v.map(c => c / h); };
+    const base = (a, b) => { const Z = un([a[0] - b[0], a[1] - b[1], a[2] - b[2]]), f = [0, 0, -1], h = f[0] * Z[0] + f[1] * Z[1] + f[2] * Z[2], Y = un(f.map((v, i) => v - Z[i] * h)); return [[Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]], Y, Z]; };
+    for (let i = 1; i < n; i++) {
+      const p = nos[i], g = r * (1 - .7 * (i / n) ** 1.5), [X, Y, Z] = base(nos[i - 1], nos[Math.min(n - 1, i + 1)]);
+      this.malha('gomo', DOBRA, p, m(X, g), m(Y, g), m(Z, Math.max(g * 1.3, r * .9)), { cor: '#8a5a10', cor2: '#ffe27a' }); this.brilho(0, p[0], p[1], p[2] + .2, g * 2.1, '#ffb52e', .4);
+      if (!this.leve || i % 2) this.arco(nos[i - 1].map((v, q) => v + (q < 2 ? (R() - .5) * g * 1.6 : -.2)), p.map((v, q) => v + (q < 2 ? (R() - .5) * g * 1.6 : -.2)), r * .05, r * .5, t, .95, 4);
+    }
+    const c = nos[0], [X, Y, Z] = base(c, nos[Math.min(2, n - 1)]);
+    if (cabeca) {
+      const k = r * 1.7, em = (u, v, w) => c.map((q, i) => q + (X[i] * u + Y[i] * v + Z[i] * w) * k);
+      this.malha('trovao', DOBRA, c, m(X, k), m(Y, k), m(Z, k), { cor: '#a86c12', cor2: '#fff0a8' }); for (const s of [1, -1]) this.brilho(3, ...em(.3 * s, .34, .42), r * .22, '#ff8f7a', 1);
+      for (let i = 0; i < 6; i++) { const g = t * 5 + i * TAU / 6, d = em(Math.cos(g) * 1.35, Math.sin(g) * 1.35, -.75); this.brilho(4, ...d, r * .42, '#ffd873', .95, .5); this.brilho(0, ...d, r * .3, '#ff8f7a', .8); }
+      if (R() < .7) this.arco(em(0, 0, .5), em((R() - .5) * 3, (R() - .5) * 2, 2), r * .06, r, t, .9, 5);
+    }
+    this.brilho(0, c[0], c[1], c[2] + .4, r * 3.4, '#ffb52e', .5); this.luz(...c, r * 11, '#ffd98a', 1.4);
   }
   /** Rocha solta no ar; brasa acende as rachaduras. */
   rocha(x, y, z, r, giro, brasa = 0) {

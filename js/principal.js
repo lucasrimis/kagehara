@@ -31,7 +31,7 @@ const jogo = new Jogo($('#tela'), som, {
 let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeight * .55, baixo: false }, teclas = new Set(), estadoVoz = '', ouviT = 0;
 
 /* HUD */
-const TECLAS = '1234567890-=rty';
+const TECLAS = '1234567890-=rtyu';
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
 // No celular com câmera, o movimento de cada poder aparece em emoji; os selos usam as duas mãos.
 const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
