@@ -93,3 +93,10 @@ body:not(.toque) #tecnicas li:not(.escolhida):not(.outra) .como.cam img { height
 /* No celular a dica fica acima da lista, para o painel do treino não encostar na telinha da câmera. */
 .toque #dicaGestos { position: fixed; left: calc(10px + env(safe-area-inset-left)); top: 100px; width: 226px; margin: 0; font-size: 11.5px; line-height: 1.25; text-shadow: var(--halo); }
 .toque.escolhendo #treino { width: 340px; font-size: 12.5px; } .toque.escolhendo #treino button { padding-block: 9px; }
+
+/* Treino: 35 poderes em uma janela baixa que rola, separados por natureza */
+#tecnicas .grupo { display: none; }
+.rolando #tecnicas { display: flex; flex-direction: column; gap: 3px; height: min(300px, 42vh); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y; padding-right: 5px; scrollbar-width: thin; scrollbar-color: var(--nanquim) rgba(240, 229, 203, .55); box-shadow: 0 3px 0 var(--nanquim), 0 -3px 0 var(--nanquim); }
+.rolando #tecnicas li { flex: none; pointer-events: auto; touch-action: pan-y; cursor: pointer; } .rolando #tecnicas li:not(.grupo):hover { background-color: #e9d3b4; }
+.rolando #tecnicas .grupo { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; padding: 3px 10px; border: 0; background: var(--cor); color: #fffaf0; font: 15px var(--titulo); cursor: default; } .rolando #tecnicas .grupo i { font: 15px/1 var(--pincel); }
+.rolando.toque #tecnicas { height: min(190px, 48vh); } .rolando.toque #tecnicas li:not(.grupo) { min-height: 38px; } .rolando.toque #tecnicas .grupo { min-height: 0; font-size: 13px; }

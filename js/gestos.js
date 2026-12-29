@@ -40,12 +40,13 @@ export const POSES = {
 };
 
 /**
- * Combinações de sinais com as duas mãos. As três primeiras são sequências (as duas mãos com o mesmo sinal);
- * a última é com UMA mão: fechar e mostrar dois dedos. Nessa ordem porque dois dedos e depois punho é escolher a shuriken e lançar.
- * Nenhuma pode terminar com outra inteira, senão a mais curta dispararia antes.
+ * Combinações de sinais: sequências com as duas mãos fazendo o mesmo sinal;
+ * a de posição UMA_MAO é com UMA mão: fechar e mostrar dois dedos. Nessa ordem porque dois dedos e depois punho é escolher a shuriken e lançar.
+ * Nenhuma pode conter outra inteira, senão a mais curta dispararia antes.
  */
-export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['punho', 'lamina']];
-const UMA_MAO = 3, FIRME = 200, FIRME_UMA = 250, JANELA_UMA = 600; // ms parado no sinal; JANELA_UMA: tempo entre fechar a mão e mostrar os dois dedos
+export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['punho', 'lamina'],
+  ['chifre', 'palma'], ['chifre', 'lamina', 'punho'], ['lamina', 'palma', 'punho']];
+export const UMA_MAO = 3; const FIRME = 200, FIRME_UMA = 250, JANELA_UMA = 600; // ms parado no sinal; JANELA_UMA: tempo entre fechar a mão e mostrar os dois dedos
 export const NOMES_SELO = { lamina: 'Lâmina', punho: 'Pedra', palma: 'Céu', chifre: 'Chifre' };
 const SINAL_ARMA = { um: 0, lamina: 1, tres: 2 };
 

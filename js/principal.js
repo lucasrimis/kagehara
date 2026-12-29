@@ -1,5 +1,5 @@
 import { Jogo, ARMAS, TECNICAS, TREINO } from './jogo.js';
-import { MotorGestos, COMBOS, NOMES_SELO } from './gestos.js';
+import { MotorGestos, COMBOS, UMA_MAO, NOMES_SELO } from './gestos.js';
 import { iconeArma, iconeSelo, iconeUmaMao, poseEm, prepararCla, urlPincelada } from './arte.js';
 import { Rastreador } from './rastreio.js';
 import { Voz } from './voz.js';
@@ -31,24 +31,35 @@ const jogo = new Jogo($('#tela'), som, {
 let rastreador = null, camera = false, mouse = { x: innerWidth / 2, y: innerHeight * .55, baixo: false }, teclas = new Set(), estadoVoz = '', ouviT = 0;
 
 /* HUD */
-const TECLAS = '1234567890-=rtyuiofg';
+// Os 20 primeiros poderes têm tecla fixa; J, K e L são os três últimos da sua natureza. No treino, os outros saem com um clique na lista.
+const TECLAS = '1234567890-=rtyuiofg', EXTRAS = 'jkl', IDS = Object.keys(TECNICAS);
+const teclaDe = id => TECLAS[IDS.indexOf(id)] || (ELEMENTO[id] === jogo.natureza ? EXTRAS[PODERES[jogo.natureza].indexOf(id) - 4] : null);
 for (const [n, cor, k] of [['tinta', '#1d1a1c', 5], ['carmim', '#c4361f', 9], ['papel', '#f0e5cb', 13], ['mar', '#2c6a62', 17], ['ouro', '#d9a040', 21]]) document.documentElement.style.setProperty('--p-' + n, urlPincelada(cor, k));
 // Combinação de sinais de cada poder. No celular com câmera ela aparece em emoji.
 const COMBO = {}; for (const l of Object.values(PODERES)) l.forEach((id, i) => { COMBO[id] = i; });
-// Treino com câmera: a pessoa escolhe os 4 poderes que saem por gesto, um para cada combinação. Começa com os da natureza dela.
+// Treino com câmera: a pessoa escolhe os 7 poderes que saem por gesto, um para cada combinação. Começa com os da natureza dela.
 let escolha = [], escolhaDe = '';
 const escolhidos = () => { if (escolhaDe !== jogo.natureza) { escolhaDe = jogo.natureza; escolha = [...PODERES[escolhaDe]]; } return escolha; };
 const escolher = id => { escolhidos()[COMBO[id]] = id; motor.sequencia = []; som.tocar('selo'); };
 const escolhendo = () => camera && jogo.modo === 'treino';
 const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
-const umaMao = i => i === COMBOS.length - 1; // punho e depois dois dedos, com uma mão só
+const umaMao = i => i === UMA_MAO; // punho e depois dois dedos, com uma mão só
 const gestoDe = id => (umaMao(COMBO[id]) ? '1× ' : '2× ') + COMBOS[COMBO[id]].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join('›');
 const iconesDe = id => COMBOS[COMBO[id]].map(s => `<img src="${umaMao(COMBO[id]) ? iconeUmaMao(s) : iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('') + (umaMao(COMBO[id]) ? `<em>${t('uma mão')}</em>` : '');
 $('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small><span class="ges">${['☝️', '✌️', `3 ${t('dedos')}`][i]}</span><span class="ges lancar">${LANCAR}</span></li>`).join('');
-$('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${iconesDe(id)}${T.mais ? `<em>${t(T.mais)}</em>` : ''}</span><span class="como tec">${t('tecla')} ${TECLAS[i].toUpperCase()}</span><span class="ges">${gestoDe(id)}</span></li>`).join('');
-const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
+$('#tecnicas').innerHTML = Object.entries(PODERES).map(([n, l]) => `<li class="grupo" data-n="${n}" style="--cor:${NATUREZAS[n].cor}"><i aria-hidden="true">${NATUREZAS[n].kanji}</i>${t(NATUREZAS[n].nome)}</li>` + l.map(id => [id, TECNICAS[id]]).map(([id, T]) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${iconesDe(id)}${T.mais ? `<em>${t(T.mais)}</em>` : ''}</span><span class="como tec"></span><span class="ges">${gestoDe(id)}</span></li>`).join('')).join('');
+const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').querySelectorAll('[data-id]')], grupos: [...$('#tecnicas').querySelectorAll('.grupo')], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
 const por = (n, v) => { if (n.textContent !== v) n.textContent = v; };
+let listaDe = '';
+/** Treino: a lista rola e começa na natureza da pessoa. Luta e duelo: só os sete poderes dela, sem rolagem. */
+function arrumarLista() {
+  const chave = `${jogo.livre}${jogo.natureza}`; if (chave === listaDe) return; listaDe = chave; document.body.classList.toggle('rolando', jogo.livre);
+  for (const g of el.grupos) { g.hidden = !jogo.livre; g.style.order = g.dataset.n === jogo.natureza ? 0 : 1; }
+  for (const li of el.tecs) { const id = li.dataset.id, k = teclaDe(id); li.style.order = ELEMENTO[id] === jogo.natureza ? 0 : 1; por(li.querySelector('.tec'), k ? `${t('tecla')} ${k.toUpperCase()}` : t('clique')); }
+  const ul = $('#tecnicas'); ul.scrollTop = 0; if (jogo.livre) { ul.tabIndex = 0; ul.setAttribute('aria-label', t('Poderes do treino')); } else ul.removeAttribute('tabindex');
+}
 function hud() {
+  arrumarLista();
   el.vida.style.clipPath = `inset(0 ${100 - jogo.vida}% 0 0)`; el.ki.style.clipPath = `inset(0 ${100 - jogo.ki}% 0 0)`;
   por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : t('Onda {0} de 5', jogo.onda)); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
@@ -90,7 +101,7 @@ function lerMouse() {
   jogo.entrada.maos = [{ x, y, sinal: s, pts: poseEm(s, x, y, jogo.H * .115) }];
   jogo.entrada.lado = (teclas.has('d') || teclas.has('arrowright') ? 1 : 0) - (teclas.has('a') || teclas.has('arrowleft') ? 1 : 0); jogo.entrada.baixo = teclas.has('s') || teclas.has('arrowdown') ? 1 : 0;
 }
-addEventListener('pointermove', e => { if (e.target.closest?.('button, li')) return; mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('pointermove', e => { if (e.target.closest?.('button, li, #tecnicas')) return; mouse.x = e.clientX; mouse.y = e.clientY; });
 $('#tela').addEventListener('pointerdown', e => { if (!camera) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.baixo = true; lerMouse(); jogo._maos(.016); jogo.acionar(); } }); addEventListener('pointerup', () => mouse.baixo = false);
 addEventListener('keydown', e => {
   if (e.target.closest?.('input, select')) return;
@@ -98,13 +109,14 @@ addEventListener('keydown', e => {
   if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), t(som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)'));
   if (k === 'h') jogo.mostrarMaos = !jogo.mostrarMaos;
   if (k === 'c' && rastreador) rastreador.calibrar(); if (!jogo.ativo()) return;
-  if ('qwe'.includes(k)) jogo.selecionarArma('qwe'.indexOf(k)); if (TECLAS.includes(k)) jogo.tecnica(Object.keys(TECNICAS)[TECLAS.indexOf(k)]);
+  if ('qwe'.includes(k)) jogo.selecionarArma('qwe'.indexOf(k)); if (TECLAS.includes(k)) jogo.tecnica(IDS[TECLAS.indexOf(k)]); else if (EXTRAS.includes(k)) jogo.tecnica(PODERES[jogo.natureza][4 + EXTRAS.indexOf(k)]);
 });
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.ativo() && !duelo.ativo) pausar(); });
 
 for (const b of document.querySelectorAll('#esquiva button')) { b.onpointerdown = () => teclas.add(b.dataset.dir); b.onpointerup = b.onpointercancel = b.onpointerleave = () => teclas.delete(b.dataset.dir); }
-el.tecs.forEach(li => li.addEventListener('pointerdown', () => { if (!jogo.ativo()) return; if (escolhendo()) escolher(li.dataset.id); else if (toque) jogo.tecnica(li.dataset.id); }));
+// No treino vale o clique, e não o encostar do dedo: assim dá para rolar a lista sem soltar um poder.
+el.tecs.forEach(li => { li.addEventListener('pointerdown', () => { if (jogo.ativo() && toque && !jogo.livre) jogo.tecnica(li.dataset.id); }); li.addEventListener('click', () => { if (!jogo.ativo() || !jogo.livre) return; if (escolhendo()) escolher(li.dataset.id); else jogo.tecnica(li.dataset.id); }); });
 el.armas.forEach((li, i) => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.selecionarArma(i); }));
 $('#menuToque').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ac === 'pausa') pausar(); else if (b.dataset.ac === 'som') b.classList.toggle('mudo', som.alternar()); else rastreador?.calibrar(); };
 addEventListener('contextmenu', e => { if (toque) e.preventDefault(); });

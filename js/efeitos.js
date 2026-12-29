@@ -342,6 +342,20 @@ export class Efeitos {
       if (vivo) for (let i = this._qtd(110, dt); i--;) this.solta({ k: 1, x: px(), y: .12, z: pz(), vx: (R() - .5) * .4, vy: 1 + R() * 1.3, max: .3 + R() * .4, r: .2 + R() * .22, a: .8, cor: R() < .5 ? '#ff6a14' : '#ff9a2a', arrasto: .5 });
     }
   }
+  /** Espinho de pedra que brota inclinado, com um menor ao lado. */
+  espinho(x, z, h, g) { for (const [k, l] of [[1, 0], [.55, .42]]) { const a = Math.cos(g + l * 5) * .3, w = .3 * k; this.malha('rocha', PEDRA, [x + l * Math.cos(g), h * k * .55, z + l * Math.sin(g) * .5], [w, 0, 0], [a * h * k, h * k, -.1 * h], [0, 0, w], { s: 100 + g, a: 0 }); } }
+  /** Agulha de gelo: cristal fino, claro por dentro. */
+  agulha(x, y, z, h, g, a) { if (a <= 0) return; const w = .11 * a + .02, i = Math.cos(g) * .16; this.malha('rocha', DOBRA, [x, y + h * .5, z], [w, 0, 0], [i * h, h * .75, 0], [0, 0, w], { cor: '#5fb8d8', cor2: '#f2fdff' }); this.brilho(0, x, y + h * .5, z + .05, h * .55, '#9fe4ff', .45 * a); }
+  /** Peixe de água: corpo que ondula, cauda aberta e brilho prateado. */
+  peixe(p, t) {
+    const v = Math.hypot(p.vx, p.vy, p.vz) || 1, d = [p.vx / v, p.vy / v, p.vz / v], l = [d[2], 0, -d[0]], o = Math.sin(p.rot * 1.3) * .1, em = (k, s, y = 0) => [p.x - d[0] * k + l[0] * s, p.y - d[1] * k + y, p.z - d[2] * k + l[2] * s];
+    const a = em(-.24, 0), b = em(.1, o), c = em(.36, -o); this.risco(a, b, .13, '#5fb4d8', .95); this.risco(b, c, .08, '#8fd6f0', .95); this.risco(a, b, .045, '#f4fdff', 1); for (const s of [1, -1]) this.risco(c, em(.56, -o * 1.5 + s * .1, s * .15), .035, '#c9efff', .9); this.brilho(0, p.x, p.y, p.z + .05, .42, '#3f9fd0', .4);
+  }
+  /** Vendaval: funil de vento em pé, largo em cima, girando em camadas. */
+  vendaval(x, z, t, a, leve) {
+    const n = [8, 6, 4][leve]; for (let i = 0; i < n; i++) { const k = i / (n - 1), r = (.55 + k * 2) * a, s = Math.sin(t * 2 + k * 3) * .22; this.disco(1, [x + s, .2 + k * 3.7, z], [r, 0, 0], [0, r * .3, r * .9], { giro: t * (13 - k * 5), s: i * 4.7, a: .8 * a, cor: '#2fae8e', cor2: '#eafff6' }); }
+    this.brilho(2, x, .2, z, 1.1 * a, '#cdbb98', .4 * a, .3, .3); this.luz(x, 1, z, 6, '#8ff0d0', .5 * a);
+  }
   /** Eletricidade correndo pelo corpo de quem foi agarrado. */
   descarga(x, y, z, alt, t) { for (let i = 0; i < 4; i++) this.arco([x + (R() - .5) * .5, y + alt * R(), z], [x + (R() - .5) * 1.5, y + alt * R(), z - .1], .02, .35, t, .9, 4); }
 
