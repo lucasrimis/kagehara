@@ -41,16 +41,16 @@ export const POSES = {
 
 /**
  * Combinações de sinais com as duas mãos. As três primeiras são sequências (as duas mãos com o mesmo sinal);
- * a última é um gesto só: dois dedos numa mão e punho na outra. Não usa a palma, porque punho e palma já lançam a arma.
+ * a última é com UMA mão: fechar e mostrar dois dedos. Nessa ordem porque dois dedos e depois punho é escolher a shuriken e lançar.
  * Nenhuma pode terminar com outra inteira, senão a mais curta dispararia antes.
  */
-export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['lamina', 'punho']];
-const MISTO = 3, FIRME = 200, FIRME_MISTO = 400, FIRME_TROCA = 700; // ms parado no sinal; o misto pede mais, e mais ainda logo depois da Lâmina, quando uma mão pode só ter fechado antes da outra
+export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['punho', 'lamina']];
+const UMA_MAO = 3, FIRME = 200, FIRME_UMA = 250, JANELA_UMA = 600; // ms parado no sinal; JANELA_UMA: tempo entre fechar a mão e mostrar os dois dedos
 export const NOMES_SELO = { lamina: 'Lâmina', punho: 'Pedra', palma: 'Céu', chifre: 'Chifre' };
 const SINAL_ARMA = { um: 0, lamina: 1, tres: 2 };
 
 /**
- * Regra central: DUAS mãos na câmera = selos; UMA mão = armas.
+ * Regra central: DUAS mãos na câmera = selos; UMA mão = armas e o gesto punho › dois dedos.
  * atualizar(mãos, ms) devolve eventos: arma, lancar, palmas (contínuo), empurrar, selo, tecnica (i = posição em COMBOS).
  */
 export class MotorGestos {
@@ -60,40 +60,50 @@ export class MotorGestos {
     this.sinal = null; this.sinalDesde = 0; this.sinalVisto = 0; this.emitido = false;
     this.armado = false; this.fechadaDesde = null; this.fechadaVista = -1e9;
     this.alvo = null; this.palmasDesde = null; this.palmasVistas = -1e9;
-    this.tamanhos = []; this.empurrao = -1e9; this.modo = null; this.vista = -1e9; this.posMisto = false;
+    this.tamanhos = []; this.empurrao = -1e9; this.modo = null; this.vista = -1e9;
+    this.agora = 0; this.fechou = -1e9; this.doisDesde = null; this.doisVisto = -1e9; this.usado = false; this.tresAntes = false;
   }
-  _segurar(sinal, t, ms, folga = 130) { // verdadeiro uma vez, quando o sinal fica estável
+  /** A primeira metade do gesto de uma mão (punho) acabou de ser vista. */
+  get meio() { return this.agora - this.fechou < JANELA_UMA; }
+  /** Punho e depois dois dedos, com uma mão. Verdadeiro uma vez, quando os dois dedos ficam firmes. */
+  _umaMao(sinal, t) {
+    if (sinal === 'lamina') {
+      if (this.doisDesde === null && t - this.fechou < JANELA_UMA) { this.doisDesde = t; this.usado = false; }
+      this.fechou = -1e9; this.doisVisto = t;
+      if (this.doisDesde !== null && !this.usado && t - this.doisDesde >= FIRME_UMA) return this.usado = true;
+    } else if (sinal === 'palma' || sinal === 'punho' || t - this.doisVisto > 260) this.doisDesde = null;
+    return false;
+  }
+  _segurar(sinal, t, ms) { // verdadeiro uma vez, quando o sinal fica estável
     if (sinal && sinal === this.sinal) this.sinalVisto = t;
-    else if (sinal || t - this.sinalVisto > folga) {
+    else if (sinal || t - this.sinalVisto > 130) {
       this.sinal = sinal; this.sinalDesde = this.sinalVisto = t; this.emitido = false;
     }
     if (this.sinal && sinal && !this.emitido && t - this.sinalDesde >= ms) return this.emitido = true;
     return false;
   }
   atualizar(maos, t) {
-    const ev = [];
+    const ev = []; this.agora = t;
     if (this.sequencia.length && t - this.ultimoSelo > 4000) this.sequencia = [];
     if (!maos.length) {
-      if (t - this.vista > 250) { this.modo = null; this.armado = this.posMisto = false; this.fechadaDesde = null; this.tamanhos = []; this._segurar(null, t, 0); }
+      if (t - this.vista > 250) { this.modo = null; this.armado = false; this.doisDesde = null; this.fechou = -1e9; this.fechadaDesde = null; this.tamanhos = []; this._segurar(null, t, 0); }
       return ev;
     }
     this.vista = t;
     if (maos.length >= 2) {
       if (this.modo !== 'selos') { this.modo = 'selos'; this.sinal = null; this.tamanhos = []; }
-      this.duasMaos = t; this.armado = false; this.fechadaDesde = null;
+      this.duasMaos = t; this.armado = false; this.fechadaDesde = null; this.doisDesde = null; this.fechou = -1e9;
       if (maos[0].sinal === 'palma' && maos[1].sinal === 'palma') { // as duas palmas abertas e firmes
         if (t - this.palmasVistas > 200) this.palmasDesde = t;
         this.palmasVistas = t; if (t - this.palmasDesde >= 120) ev.push({ tipo: 'palmas' });
       }
-      const [a, b] = [maos[0].sinal, maos[1].sinal], misto = (a === 'lamina' && b === 'punho') || (a === 'punho' && b === 'lamina');
-      const s = misto ? 'misto' : a === b && NOMES_SELO[a] ? a : null;
-      const trocando = this.sequencia.at(-1) === 'lamina' && t - this.ultimoSelo < 1500;
-      if (!this._segurar(s, t, misto ? (trocando ? FIRME_TROCA : FIRME_MISTO) : FIRME, this.sinal === 'misto' ? 260 : 130)) return ev;
-      if (misto) { this.sequencia = []; this.posMisto = true; ev.push({ tipo: 'tecnica', i: MISTO }); return ev; }
+      const [a, b] = [maos[0].sinal, maos[1].sinal];
+      const s = a === b && NOMES_SELO[a] ? a : null;
+      if (!this._segurar(s, t, FIRME)) return ev;
       if (this.sequencia.at(-1) !== s) {
         this.sequencia = [...this.sequencia, s].slice(-4); this.ultimoSelo = t;
         ev.push({ tipo: 'selo', nome: s });
-        const i = COMBOS.findIndex((seq, n) => n !== MISTO && seq.every((x, k) => this.sequencia[this.sequencia.length - seq.length + k] === x));
+        const i = COMBOS.findIndex((seq, n) => n !== UMA_MAO && seq.every((x, k) => this.sequencia[this.sequencia.length - seq.length + k] === x));
         if (i >= 0) { this.sequencia = s === 'palma' ? [s] : []; ev.push({ tipo: 'tecnica', i }); }
       }
       return ev;
@@ -102,24 +112,25 @@ export class MotorGestos {
     if (t - this.duasMaos < 500) return ev;
     if (this.modo !== 'armas') { this.modo = 'armas'; this.sinal = null; }
     const m = maos[0];
-    if (m.sinal && m.sinal !== 'punho') this.posMisto = false;
-    if (m.sinal === 'punho' && !this.posMisto) { // o punho que sobrou do gesto de dois dedos e punho não arma lançamento
+    if (this._umaMao(m.sinal, t)) { this.armado = false; this.sequencia = []; ev.push({ tipo: 'tecnica', i: UMA_MAO }); }
+    if (m.sinal === 'punho') {
       this.fechadaDesde ??= t; this.fechadaVista = t; this.alvo = { x: m.x, y: m.y };
-      if (t - this.fechadaDesde >= 80) this.armado = true;
+      if (t - this.fechadaDesde >= 80) { this.armado = true; this.fechou = t; }
     } else {
       if (t - this.fechadaVista > 450) this.armado = false;
-      if (this.armado && (m.sinal === 'palma' || m.sinal === 'tres')) {
-        this.armado = false; ev.push({ tipo: 'lancar', ...this.alvo }); // mira de quando a mão ainda estava fechada
+      if (this.armado && (m.sinal === 'palma' || (m.sinal === 'tres' && this.tresAntes))) { // três dedos numa leitura só pode ser engano ao mostrar dois
+        this.armado = false; this.fechou = -1e9; ev.push({ tipo: 'lancar', ...this.alvo }); // mira de quando a mão ainda estava fechada
       }
       if (m.sinal) this.fechadaDesde = null;
     }
+    this.tresAntes = m.sinal === 'tres';
     this.tamanhos = this.tamanhos.filter(a => t - a.t < 380);
     if (m.sinal === 'palma' && this.tamanhos.length && t - this.empurrao > 900 &&
         m.tam > Math.min(...this.tamanhos.map(a => a.tam)) * 1.32) {
       this.empurrao = t; ev.push({ tipo: 'empurrar', x: m.x, y: m.y });
     }
     this.tamanhos.push({ t, tam: m.tam });
-    if (this._segurar(m.sinal, t, 380) && m.sinal in SINAL_ARMA && t - this.duasMaos > 1200) ev.push({ tipo: 'arma', i: SINAL_ARMA[m.sinal] });
+    if (this._segurar(m.sinal, t, 380) && m.sinal in SINAL_ARMA && this.doisDesde === null && t - this.duasMaos > 1200) ev.push({ tipo: 'arma', i: SINAL_ARMA[m.sinal] });
     return ev;
   }
 }

@@ -171,7 +171,7 @@ export class Jogo {
     return true;
   }
   soltar(sx = this.mira.x, sy = this.mira.y, escolhido = null) {
-    if (!this.pode() || !this.carga || this.carga.t < .45 || this.carga.id === 'repulsao') return;
+    if (!this.pode() || !this.carga || this.carga.t < .3 || this.carga.id === 'repulsao') return;
     if (DE_PERTO.includes(this.carga.id)) return this.perfurar();
     const { id } = this.carga; this.carga = null; this.recarga = .4; this.feitos.add('soltar'); this.tremor = .3; this.som.tocar(id === 'colosso' ? 'colosso' : id === 'rocha' ? 'lancar' : id === 'tufao' ? 'vento' : id === 'semente' ? 'fogo' : 'lua');
     const alvo = escolhido || this.alvoEm(sx, sy) || (id !== 'lua' ? [...this.inimigos].sort((a, b) => a.z - b.z)[0] : null);
