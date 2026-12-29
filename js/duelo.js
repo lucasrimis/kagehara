@@ -10,7 +10,7 @@ export const ATAQUES = {
   0: { dano: 5, vel: 13, larg: .5, alto: true, pausa: .5 }, 1: { dano: 6, vel: 13, larg: .45, alto: true, pausa: .85 }, 2: { dano: 12, vel: 10.5, larg: .95, pausa: 1.1 },
   fogo: { dano: 20, vel: 9.5, larg: 1 }, semente: { dano: 18, vel: 15, larg: .65, alto: true }, lua: { dano: 18, vel: 11, larg: 9, alto: true }, tufao: { dano: 26, vel: 10, larg: 1.1 },
   garca: { dano: 2, vel: 11, larg: .5 }, raio: { dano: 14 }, espiral: { dano: 24 }, punho: { dano: 22 }, repulsao: { dano: 8 }, mare: { dano: 12, vel: 9.5 }, lama: { dano: 3 }, trovao: { dano: 23 }, dragao: { dano: 25, vel: 9.5, larg: 1.15 }, bolha: { dano: 8 }, cinzas: { dano: 13 }, brasas: { dano: 3 }, granito: { dano: 23 }, rocha: { dano: 22, vel: 11, larg: .85 }, colosso: { dano: 27, vel: 8.5, larg: 1.25 },
-  vagalume: { dano: 2, vel: 11, larg: .5 }, peixe: { dano: 2, vel: 10, larg: .5 }, corte: { dano: 8, vel: 12, larg: .5, alto: true }, lava: { dano: 20 }, espinhos: { dano: 20 }, pedras: { dano: 20 }, gelo: { dano: 14 }, vendaval: { dano: 19 }, rede: { dano: 11 }, corrente: { dano: 17 }, lanca: { dano: 23 }, calmaria: { dano: 2 },
+  vagalume: { dano: 2, vel: 11, larg: .5 }, peixe: { dano: 2, vel: 10, larg: .5 }, corte: { dano: 8, vel: 12, larg: .5, alto: true }, seixo: { dano: 6, vel: 13, larg: .5 }, lava: { dano: 20 }, espinhos: { dano: 20 }, pedras: { dano: 20 }, gelo: { dano: 14 }, vendaval: { dano: 19 }, rede: { dano: 11 }, corrente: { dano: 17 }, lanca: { dano: 23 }, calmaria: { dano: 2 },
 };
 /** Sinais de mão que chegam do rival: texto com nomes separados por vírgula; só valem os conhecidos, no máximo n. */
 const sinaisDe = (v, n) => (typeof v === 'string' ? v.slice(0, 40).split(',') : []).slice(0, n).filter(s => Object.hasOwn(POSES, s));
@@ -55,7 +55,7 @@ export class Duelo {
     if ((m.t === 'a' || m.t === 'e') && typeof m.n === 'string' && Object.hasOwn(NATUREZAS, m.n)) { this.natRival = m.n; if (this.rival) this.rival.nat = m.n; }
     if (m.t === 'p') this.rede.enviar({ t: 'q', h: m.h });
     else if (m.t === 'q') this.ping = Math.round(num(performance.now() - m.h, 0, 9999));
-    else if (m.t === 'e') { if (this.remoto) Object.assign(this.remoto, { x: num(m.x, -1.5, 1.5), b: num(m.b, 0, 1), k: CARGAS.includes(m.k) ? m.k : null, m: num(m.m, 0, 4), w: !!m.w, u: Object.hasOwn(AURAS, m.u) ? m.u : null, maos: sinaisDe(m.s, 2), seq: sinaisDe(m.q, 3) }); if (this.rival && !this.encerrada) this.rival.vida = num(m.v, 0, 100); }
+    else if (m.t === 'e') { if (this.remoto) Object.assign(this.remoto, { x: num(m.x, -1.5, 1.5), b: num(m.b, 0, 1), k: CARGAS.includes(m.k) ? m.k : null, m: num(m.m, 0, 4), w: !!m.w, u: Object.hasOwn(AURAS, m.u) ? m.u : null, uq: Math.max(0, Math.min(6, m.uq | 0)), maos: sinaisDe(m.s, 2), seq: sinaisDe(m.q, 3) }); if (this.rival && !this.encerrada) this.rival.vida = num(m.v, 0, 100); }
     else if (m.t === 'a') this._atacado(m);
     else if (m.t === 'r') this._resultado(m);
     else if (m.t === 'rodada' && !this.rede.dono) { this.dele = num(m.h, 0, 9); this.meus = num(m.g, 0, 9); if (m.n === 1) { this.quero = this.quer = this.acabou = false; } this._comecar(num(m.n, 1, 9)); }
@@ -81,7 +81,7 @@ export class Duelo {
     }
     if (k === 'lama') { j.lamaT = 5; j.som.tocar('lama'); j.texto('Atolado!', j.W / 2, j.H * .62, '#e0b088', .045); return this._levar(k); } // prende os pés: por 5 s o desvio fica lento
     if (ENXAME.includes(k)) { for (let i = 0; i < 10; i++) j.depois(i * .09, () => this._vem(k, j.cam.x + (R() - .5) * 1.6, 1.2 + R() * .5)); j.som.tocar(k === 'peixe' ? 'mare' : 'garcas'); return; }
-    j.som.tocar(k === 'fogo' || k === 'dragao' ? k : k === 'tufao' ? 'vento' : k === 'colosso' ? 'colosso' : k === 'rocha' ? 'lancar' : k.length > 1 ? 'lua' : 'lancar');
+    j.som.tocar(k === 'fogo' || k === 'dragao' ? k : k === 'tufao' ? 'vento' : k === 'colosso' ? 'colosso' : k === 'rocha' || k === 'seixo' ? 'lancar' : k.length > 1 ? 'lua' : 'lancar');
     for (const d of k === '1' || k === 'corte' ? [-.75, 0, .75] : [0]) this._vem(k, x + d, 1.4);
   }
   _marcar(k) { this.marca = { x: this.j.cam.x, t: 0, k, max: MARCAS[k][0], larg: MARCAS[k][1] }; }
@@ -103,8 +103,8 @@ export class Duelo {
   chegada(p, dt) {
     const j = this.j, A = ATAQUES[p.k]; if (this.encerrada) return true;
     if (ENXAME.includes(p.k) && p.z > 2.5) p.vx += lim(j.cam.x - (p.x + p.vx * (p.z / A.vel)), -1, 1) * dt * 9;
-    if (j.veu && p.z < 2.7) { const forte = p.k.length > 1 && !ENXAME.includes(p.k) && p.k !== 'corte'; j.engolir(p, ENXAME.includes(p.k) ? 1 : 5); if (forte) j.veu = null; this._responder('blo', p.k); return true; } // um poder forte desfaz o véu
-    if (j.muro && p.z < 2.4) { if (ENXAME.includes(p.k)) j.muro.vida += .7; else if (p.k.length > 1 && p.k !== 'corte') j.muro.vida = 1; j.bloquear(); this._responder('blo', p.k); return true; }
+    if (j.veu && p.z < 2.7) { const forte = p.k.length > 1 && !ENXAME.includes(p.k) && p.k !== 'corte' && p.k !== 'seixo'; j.engolir(p, ENXAME.includes(p.k) ? 1 : 5); if (forte) j.veu = null; this._responder('blo', p.k); return true; } // um poder forte desfaz o véu
+    if (j.muro && p.z < 2.4) { if (ENXAME.includes(p.k)) j.muro.vida += .7; else if (p.k.length > 1 && p.k !== 'corte' && p.k !== 'seixo') j.muro.vida = 1; j.bloquear(); this._responder('blo', p.k); return true; }
     if ((p.k === '0' || p.k === '1') && p.z < 5 && p.z > .6 && j.mira.vel > 1.5) {
       const s = j.proj(p.x, p.y, p.z);
       if (Math.hypot(s.x - j.mira.x, s.y - j.mira.y) < j.H * .16) { j.som.tocar('metal'); j.texto('Rebatida!', s.x, s.y, '#ffc75c', .045); this.devolver(p); return true; }
@@ -150,7 +150,7 @@ export class Duelo {
     if (this.ele && (this.ele.t += dt) > .8 && !this.ele.feito) { const q = this.ele; q.feito = true; if (j.muro) { j.muro = null; j.som.tocar('pedra'); j.tremor = .8; this._responder('blo', q.k); } else if (Math.abs(j.cam.x - q.x) < .75) { if (q.k === 'punho') j.som.tocar('punho'); if (q.k === 'granito') j.rachar(j.cam.x, 2.2); this._levar(q.k); } else this._esquivei(); }
     if (this.ele?.t > 1.15) this.ele = null;
     if (this.eu && ((this.eu.t += dt) > 2.4 || (this.eu.volta && this.eu.t > .8))) this.eu = null;
-    if ((this.envT -= dt) <= 0) { this.envT = .06; this.rede.enviar({ t: 'e', x: +j.cam.x.toFixed(2), b: +lim((1.55 - j.cam.y) / .75, 0, 1).toFixed(2), v: j.vida, k: j.sopro ? 'fogo' : j.carga?.id || null, m: j.muro ? j.muro.vida : 0, w: j.veu ? 1 : 0, u: j.novos.find(n => AURAS[n.id])?.id || '', n: j.natureza, s: j.sinais?.maos.join() || '', q: j.sinais?.seq.join() || '' }); }
+    if ((this.envT -= dt) <= 0) { this.envT = .06; this.rede.enviar({ t: 'e', x: +j.cam.x.toFixed(2), b: +lim((1.55 - j.cam.y) / .75, 0, 1).toFixed(2), v: j.vida, k: j.sopro ? 'fogo' : j.carga?.id || null, m: j.muro ? j.muro.vida : 0, w: j.veu ? 1 : 0, u: j.novos.find(n => AURAS[n.id])?.id || '', uq: j.novos.find(n => n.id === 'armadura')?.itens.length || 0, n: j.natureza, s: j.sinais?.maos.join() || '', q: j.sinais?.seq.join() || '' }); }
   }
   /** Leva o ninja rival para onde o outro jogador está, espelhado. */
   mover(e, dt) {

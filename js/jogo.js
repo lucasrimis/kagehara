@@ -4,7 +4,7 @@ import { t } from './idioma.js';
 import { ATAQUES, LONGE } from './duelo.js';
 import { Efeitos, pintarCenario } from './efeitos.js';
 import { NATUREZAS, ELEMENTO, fator, guardada, DOMINIO, DESCONTO } from './natureza.js';
-import { NOVOS, COR_TIRO, iniciar, passo, emitir, pintar, protecao, ritmo, calmo, limpar } from './poderes.js';
+import { NOVOS, COR_TIRO, iniciar, passo, emitir, pintar, protecao, ritmo, calmo, limpar, pedrasDe, lancarPedra, quebrar } from './poderes.js';
 const R = Math.random, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const ARMAS = [{ nome: 'Kunai', sinal: 'um' }, { nome: 'Shuriken', sinal: 'lamina' }, { nome: 'Papel bomba', sinal: 'tres' }];
 export const TECNICAS = {
@@ -121,7 +121,10 @@ export class Jogo {
     if (this.carga) this.soltar(x, y, alvo); else this.lancar(x, y, alvo, q);
   }
   selecionarArma(i) { if (this.arma !== i) { this.arma = i; this.som.tocar('selo'); this.feitos.add('arma'); } }
-  acionar(sx = this.mira.x, sy = this.mira.y) { if (this.carga?.id === 'repulsao') this.repelir(); else if (this.carga) this.soltar(sx, sy); else this.lancar(sx, sy); }
+  acionar(sx = this.mira.x, sy = this.mira.y) { if (this.carga?.id === 'repulsao') this.repelir(); else if (this.carga) this.soltar(sx, sy); else if (!lancarPedra(this, false)) this.lancar(sx, sy); }
+  /** Fechar a mão: com pedras flutuando, lança a escolhida. */
+  fechar() { return lancarPedra(this); }
+  get pedras() { return this.novos.some(n => n.id === 'armadura' && !n.visto); }
   lancar(sx, sy, alvo = this.alvoEm(sx, sy), mira = { x: sx, y: sy }) {
     if (!this.pode() || this.recarga > 0) return;
     if (this.arma === 2 && this.bombas < 1) { this.som.tocar('negado'); return this.texto('Sem papel bomba', this.W / 2, this.H * .7, '#f6ead0'); }
@@ -578,6 +581,7 @@ export class Jogo {
           fim = true;
           if (p.tipo === 2) { const q = e; this.depois(.4, () => this.explodir(q.x, 1, q.z, 3.1, 5)); this.som.tocar('acerto'); }
           else if (p.tipo === 'rocha') { this.ferir(e, p.dano, true, 'rocha'); this.estilhacar(e.x, e.alt * .5, e.z, e); if (this.inimigos.includes(e)) { e.casa ??= e.z; Object.assign(e, { estado: 'empurrado', t: 0, vz: e.tipo === 'mestre' ? 8 : 16, vx: 0 }); } }
+          else if (p.tipo === 'seixo') quebrar(this, p, e);
           else if (p.tipo === 'fogo') { this.ferir(e, p.dano, true, 'fogo'); this.explodirFogo(e.x, e.alt * .5, e.z); }
           else if (p.tipo === 'semente') { this.ferir(e, p.dano, true, 'semente'); this.explodir(e.x, e.alt * .55, e.z, 2.6, 3, ['#a23c1c', '#f08a2c', '#ffc247', '#fff0b8'], 'semente'); }
           else this.ferir(e, p.dano, !!p.busca, p.tipo);
@@ -713,6 +717,7 @@ export class Jogo {
     if (this.giro && plano2d) itens.push({ z: this.giro.z, f: () => { const g = this.giro, q = this.proj(g.x, g.y, g.z); A.concha(c, q.x, q.y, Math.min(H * .6, 2.3 * q.e), this.t * 12, 0, -.2); } });
     const o = this.onda360; if (o && plano2d) itens.push({ z: o.r * .75, f: () => A.ondaCeleste(c, (a, y, r) => { const q = this.proj(o.x + Math.cos(a) * r, y, Math.max(.45, Math.sin(a) * r)); return [q.x, q.y]; }, o.r, this.t, lim(1.25 - o.t / .9, 0, 1)) });
     if (plano2d) for (const k of this.cortes) itens.push({ z: k.z - .6, f: () => this._desCorte(k) });
+    if (plano2d) for (const p of pedrasDe(this)) itens.push({ z: p.z, f: () => { const s = this.proj(p.x, p.y, p.z); if (p.sel) A.borrao(c, s.x, s.y, p.r * s.e * 1.7, '#ffb04a', 1); this._desRocha(s.x, s.y, p.r * s.e * (p.sel ? 1.18 : 1), p.g); } });
     if (plano2d) { for (const v of [this.vaga, this.vagaRival]) if (v) itens.push({ z: v.z, f: () => this._desVaga(v) }); for (const a of this.arcos) itens.push({ z: a.b[2] - .1, f: () => { const p = this.proj(...a.a), q = this.proj(...a.b); this._faisca(p.x, p.y, q.x, q.y, 1 - a.t / .4); } }); }
     const im = this.impacto; if (im && plano2d) itens.push({ z: im.e.z - .5, f: () => { const q = this.proj(im.e.x, im.e.y + im.e.alt * .55, im.e.z); if (im.id === 'punho') return this._desPunho(q.x, q.y, H * .16); if (im.id === 'granito') return this._desRocha(q.x, q.y, H * .15, im.t * 4); A.concha(c, q.x, q.y + H * .05, Math.min(H * .34, H * .15 * (1 + im.t * 1.7)), im.giro, 0, -.4); } });
     if (this.muro && plano2d) itens.push({ z: 2.2, f: () => this._desMuro() });
@@ -764,6 +769,7 @@ export class Jogo {
     if (p.tipo === 'lua') return A.crescente3d(c, this._plano(p, .42, Math.sin(p.rot * .25) * .12));
     if (p.tipo === 'dragao') return this._desDragao(this._corpoTiro(p));
     if (p.tipo === 'colosso') return A.concha(c, s.x, s.y, Math.min(this.H * .5, 1.2 * s.e), this.t * 12, 0, -.3);
+    if (p.tipo === 'seixo') return this._desRocha(s.x, s.y, Math.min(this.H * .2, (p.r || .15) * s.e), p.rot * .4);
     if (p.tipo === 'rocha') return this._desRocha(s.x, s.y, Math.min(this.H * .4, .65 * s.e), p.rot * .3);
     if (p.tipo === 'garca') return A.garca(c, s.x, s.y, Math.min(70, .34 * s.e), p.rot, p.vx > 0 ? 1 : -1);
     const tam = Math.min(this.H * .28, (p.inimigo ? .75 : .55) * s.e);

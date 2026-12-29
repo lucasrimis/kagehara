@@ -18,7 +18,7 @@ export const NOVOS = {
   fonte: { nome: 'Fonte Serena', kanji: '泉', custo: 45, cor: '#46b8c4', por: 'voz' },
 };
 /** Efeitos que ficam em quem usou: duração na luta e quanto do dano ainda passa. */
-export const AURAS = { manto: { max: 8, passa: .65 }, armadura: { max: 9, passa: .4 }, fonte: { max: 3, passa: 1 } };
+export const AURAS = { manto: { max: 8, passa: .65 }, armadura: { max: 16, passa: .4 }, fonte: { max: 3, passa: 1 } };
 /** No duelo: segundos até o golpe chegar ao chão marcado. */
 const CHEGA = { lava: .9, espinhos: .9, pedras: 1, gelo: .85, vendaval: 1, rede: .85, corrente: .7, lanca: .65 };
 const vivo = (j, e) => j.inimigos.includes(e), alvos = j => j.inimigos.filter(e => e.tipo !== 'rival');
@@ -28,7 +28,7 @@ const perto = (e, x, z) => Math.hypot(e.x - x, (e.z - z) * 1.1);
 export function iniciar(j, id, visto = null) {
   const e = visto ? null : j.alvoMirado(), x = visto ? visto.x : e ? e.x : j.noMundo(j.mira.x, j.mira.y, 11).x, z = visto ? visto.z : e ? e.z : 11, som = n => j.som.tocar(n);
   const n = { id, t: 0, x, z, e, visto: !!visto, bat: 0, feridos: new Set(), itens: [], max: 1 };
-  if (AURAS[id]) { const A = AURAS[id]; n.max = j.duelo ? Math.min(6, A.max) : A.max; j.novos = j.novos.filter(o => o.id !== id); som({ manto: 'fogo', armadura: 'pedra', fonte: 'mare' }[id]); if (id === 'armadura') { j.tremor = .4; j.poeira(j.cam.x, 1.8, 8); } }
+  if (AURAS[id]) { const A = AURAS[id]; n.max = !j.duelo ? A.max : id === 'armadura' ? 11 : Math.min(6, A.max); j.novos = j.novos.filter(o => o.id !== id); som({ manto: 'fogo', armadura: 'pedra', fonte: 'mare' }[id]); if (id === 'armadura') { j.tremor = .4; j.poeira(j.cam.x, 1.8, 8); n.itens = Array.from({ length: PEDRAS }, (_, i) => ({ i, r: .125 + (i * 37 % 5) * .008, g: i * 3 })); } }
   else if (id === 'vagalumes' || id === 'cardume') {
     const q = id === 'vagalumes' ? 10 : 8, tipo = id === 'vagalumes' ? 'vagalume' : 'peixe'; som(id === 'vagalumes' ? 'garcas' : 'mare');
     for (let i = 0; i < q; i++) j.depois(i * .08, () => { const l = j.inimigos, lado = i % 2 ? 1 : -1; j.tiros.push({ tipo, x: j.cam.x + lado * (.5 + R()), y: tipo === 'peixe' ? .5 + R() * .5 : 1 + R() * 1.2, z: 1.3, vx: lado * (3 + R() * 4), vy: 1 + R() * 3, vz: 7, alvo: l.length ? l[i % l.length] : null, busca: true, vel: 15, vida: 3.6, rot: R() * 6, dano: tipo === 'peixe' ? 2 : 1.6, atingidos: new Set() }); });
@@ -44,7 +44,40 @@ export function iniciar(j, id, visto = null) {
   j.novos.push(n); return n;
 }
 /** Parte do dano que ainda passa por cima do manto ou da armadura. */
-export const protecao = j => j.novos.reduce((m, n) => Math.min(m, n.visto ? 1 : AURAS[n.id]?.passa ?? 1), 1);
+export const protecao = j => j.novos.reduce((m, n) => Math.min(m, n.visto ? 1 : n.id === 'armadura' ? 1 - (1 - AURAS.armadura.passa) * n.itens.length / PEDRAS : AURAS[n.id]?.passa ?? 1), 1);
+
+/* ----- Armadura de Argila: pedras em arco que protegem e que a pessoa lança uma a uma ----- */
+const PEDRAS = 6, SOBE = .75;
+const armadura = j => j.novos.find(n => n.id === 'armadura' && !n.visto) || null;
+/** Lugar de uma pedra no arco: sobe do chão, uma depois da outra, e fica flutuando. */
+function lugar(n, i, x, z, t) {
+  const a = Math.PI * (.06 + .88 * i / (PEDRAS - 1)), k = lim((n.t - i * .06) / .45, 0, 1), s = 1 - (1 - k) ** 3, cai = lim(1 - (n.max - n.t) / .4, 0, 1);
+  return { x: x - Math.cos(a) * 1.08, y: -.3 + (1.98 + Math.sin(a) * .42 + Math.sin(t * 2 + i * 1.7) * .03) * s * (1 - cai * cai), z };
+}
+/** Pedras ainda flutuando, com o lugar de cada uma e a escolhida pela mira. */
+export function pedrasDe(j) { const n = armadura(j); return n ? n.itens.map(p => ({ ...p, ...lugar(n, p.i, j.cam.x, 2.1, j.t), sel: n.sel === p.i && n.t > SOBE })) : []; }
+/** A pedra mais perto da mira. A atual tem preferência, para a escolha não tremer entre duas vizinhas. */
+function escolher(j, n, firme = true) {
+  let m = null, md = 1e9; for (const p of n.itens) { const l = lugar(n, p.i, j.cam.x, 2.1, j.t), s = j.proj(l.x, l.y, l.z), d = Math.hypot(s.x - j.mira.x, s.y - j.mira.y) * (firme && n.sel === p.i ? .75 : 1); if (d < md) { md = d; m = p.i; } }
+  if (m !== n.sel) { n.sel = m; if (n.t > SOBE) j.som.tocar('selo'); }
+}
+/** Lança a pedra escolhida. Verdadeiro quando há pedras no ar: aí o fechar da mão não vale para as armas. */
+export function lancarPedra(j, firme = true) {
+  const n = armadura(j); if (!n || j.carga || !j.pode()) return false; if (n.t < SOBE || j.recarga > 0) return true;
+  escolher(j, n, firme); const p = n.itens.find(q => q.i === n.sel); if (!p) return false;
+  const de = lugar(n, p.i, j.cam.x, 2.1, j.t), s = j.proj(de.x, de.y, de.z); n.itens = n.itens.filter(q => q !== p); n.sel = null; j.recarga = .16;
+  // voa para a frente, no inimigo que estiver mais do lado dela
+  const e = [...j.inimigos].filter(o => !o.preso).sort((a, b) => Math.abs(j.proj(a.x, 1, a.z).x - s.x) + a.z * 12 - Math.abs(j.proj(b.x, 1, b.z).x - s.x) - b.z * 12)[0] || null;
+  const vel = j.duelo ? 13 : 22, dx = e ? e.x - de.x : de.x * .8, dy = e ? e.y + e.alt * .6 - de.y : -.8, dz = e ? Math.max(.6, e.z - de.z) : 16, h = Math.hypot(dx, dy, dz);
+  j.tiros.push({ tipo: 'seixo', ...de, vx: dx / h * vel, vy: dy / h * vel, vz: dz / h * vel, vel, alvo: j.duelo ? null : e, dano: 4, r: p.r, rot: p.g, vida: 2.4, atingidos: new Set() });
+  j.duelo?.disparou('seixo', 0); j.som.tocar('lancar'); j.som.tocar('rocha'); j.tremor = Math.max(j.tremor, .2); if (!n.itens.length) n.max = Math.min(n.max, n.t + .05);
+  return true;
+}
+/** A pedra se parte em quem acertou. */
+export function quebrar(j, p, e) {
+  j.ferir(e, p.dano, true, 'seixo'); j.som.tocar('rocha'); j.tremor = Math.max(j.tremor, .3); j.poeira(p.x, e.z, 3);
+  for (let k = 0; k < 8; k++) j.fx.push({ tipo: 'lasca', x: e.x, y: e.y + e.alt * .6, z: e.z - .2, vx: (R() - .5) * 8, vy: 1 + R() * 4, vz: (R() - .5) * 4, g: 12, t: 0, max: .4 + R() * .4, r: .04 + R() * .08, cor: k % 2 ? '#8d8070' : '#5d544a' });
+}
 /** Ritmo de um inimigo: 1 normal, menor quando algo o segura. */
 export function ritmo(j, e) {
   let r = 1; const chefe = e.tipo === 'mestre'; if (e.gelo > j.t) r = Math.min(r, chefe ? .75 : .45);
@@ -55,6 +88,7 @@ export const calmo = j => j.novos.some(n => n.id === 'calmaria' && !n.visto);
 
 const lados = (n, z) => { const k = lim((z - n.de) / ((n.ate - n.de) || 1), 0, 1); return n.x0 + (n.x - n.x0) * k; };
 const PASSO = {
+  armadura(j, n) { if (n.t > SOBE) escolher(j, n); },
   lava(j, n, dt) { linha(j, n, dt); },
   espinhos(j, n, dt) { linha(j, n, dt); },
   manto(j, n, dt) { if (!j.duelo && (n.bat -= dt) <= 0) { n.bat = .5; for (const e of alvos(j)) if (e.z < 4.2 && !e.preso) { j.ferir(e, 1.2, true, 'manto'); j.faiscas(e, '#ff9a3a', 4); } } },
@@ -124,12 +158,13 @@ export function limpar(j) { for (const n of j.novos || []) if (n.id === 'vendava
 
 /* ----- em 3D ----- */
 /** Efeitos em cena, mais a proteção que o rival está usando no duelo. */
-const emCena = j => { const u = j.duelo?.remoto?.u, r = j.duelo?.rival; return u && r ? [...j.novos, { id: u, t: 1, max: 9, x: r.x, z: r.z - .4, visto: true, itens: [] }] : j.novos; };
+const emCena = j => { const u = j.duelo?.remoto?.u, r = j.duelo?.rival; return u && r ? [...j.novos, { id: u, t: 1, max: 9, x: r.x, z: r.z - .4, visto: true, itens: Array.from({ length: j.duelo.remoto.uq ?? 0 }, (_, i) => ({ i, r: .15, g: i * 3 })) }] : j.novos; };
 /** Partículas soltas a cada quadro. */
 export function emitir(j, E, dt) {
   const s = o => E.solta(o);
   for (const p of j.tiros) {
-    if (p.tipo === 'vagalume') { for (let i = E._qtd(16, dt); i--;) s({ k: 0, x: p.x, y: p.y, z: p.z, vy: .2, max: .4 + R() * .3, r: .05, cor: '#ff8a2c' }); }
+    if (p.tipo === 'seixo') { for (let i = E._qtd(30, dt); i--;) s({ k: 2, x: p.x, y: p.y, z: p.z, vy: .2, max: .4, r: .1, cresce: .4, a: .4, cor: '#a58e72' }); }
+    else if (p.tipo === 'vagalume') { for (let i = E._qtd(16, dt); i--;) s({ k: 0, x: p.x, y: p.y, z: p.z, vy: .2, max: .4 + R() * .3, r: .05, cor: '#ff8a2c' }); }
     else if (p.tipo === 'peixe') { for (let i = E._qtd(20, dt); i--;) s({ k: 3, x: p.x, y: p.y, z: p.z, vx: (R() - .5), vy: .6 + R(), g: 5, max: .35, r: .014, cor: '#dff5ff' }); }
     else if (p.tipo === 'corte') for (let i = E._qtd(28, dt); i--;) s({ k: 3, x: p.x + (R() - .5) * 1.4, y: p.y, z: p.z, vx: (R() - .5) * 2, vy: (R() - .4) * 2, max: .25, r: .014, cor: '#bfffe0' });
   }
@@ -147,7 +182,7 @@ export function pintar(j, E, t) {
   for (const p of j.tiros) {
     if (p.z < .3) continue;
     if (p.tipo === 'vagalume') { const k = .8 + Math.sin(p.rot * 2) * .2; E.brilho(0, p.x, p.y, p.z, .34 * k, '#ff7a1c', .8); E.brilho(0, p.x, p.y, p.z - .02, .12, '#fff2c0', 1); }
-    else if (p.tipo === 'peixe') E.peixe(p, t); else if (p.tipo === 'corte') { const h = Math.hypot(p.vx, p.vz) || 1, Z = [p.vx / h, 0, p.vz / h], g = .35; E.lua([p.x, p.y, p.z], [Z[2] * Math.cos(g), Math.sin(g), -Z[0] * Math.cos(g)], [0, 1, 0], Z, .32, .9); }
+    else if (p.tipo === 'seixo') E.rocha(p.x, p.y, p.z, p.r || .15, p.rot * .5, .5); else if (p.tipo === 'peixe') E.peixe(p, t); else if (p.tipo === 'corte') { const h = Math.hypot(p.vx, p.vz) || 1, Z = [p.vx / h, 0, p.vz / h], g = .35; E.lua([p.x, p.y, p.z], [Z[2] * Math.cos(g), Math.sin(g), -Z[0] * Math.cos(g)], [0, 1, 0], Z, .32, .9); }
   }
   for (const n of emCena(j)) {
     const some = lim((n.max - n.t) / .4, 0, 1);
@@ -158,7 +193,10 @@ export function pintar(j, E, t) {
     else if (n.id === 'lanca') feixe(j, n, E, t);
     else if (n.id === 'pedras') { for (const i of n.itens) if (i.t < 0) E.rocha(i.x + i.t * 2, .2 - i.t * 13, i.z, i.r, t * 7 + i.g, .5); }
     else if (n.id === 'gelo') for (const i of n.itens) E.agulha(i.x, i.t < 0 ? -i.t * 16 : 0, i.z, i.r, i.g, lim((.7 - i.t) / .3, 0, 1));
-    else if (n.id === 'armadura') { const x = n.visto ? n.x : j.cam.x, z = n.visto ? n.z : 1.7, f = Math.min(1, n.t / .3) * some, q = leve ? 6 : 10; for (let i = 0; i < q; i++) { const a = Math.PI * (1.04 + .92 * i / (q - 1)), b = Math.sin(t * 2 + i * 1.7) * .03; E.rocha(x + Math.cos(a) * 1.25, 1.42 + Math.sin(a) * .72 * f + b - (1 - f), z, .09 + (i * 37 % 5) * .015, i * 3 + Math.sin(t + i) * .2, .5); } }
+    else if (n.id === 'armadura') for (const p of n.visto ? n.itens.map(p => ({ ...p, ...lugar(n, p.i, n.x, n.z, t) })) : pedrasDe(j)) {
+      const g = p.sel ? 1.18 : 1; E.rocha(p.x, p.y, p.z, p.r * g, p.g + Math.sin(t + p.i) * .2 + (p.sel ? t * 2 : 0), p.sel ? 1.2 : .35);
+      if (p.sel) { E.brilho(0, p.x, p.y, p.z + .12, p.r * 2.6, '#ffb04a', .85); E.brilho(4, p.x, p.y, p.z - .05, p.r * 1.7, '#ffe0a0', .7); }
+    }
     if (n.id === 'manto') E.luz(n.visto ? n.x : j.cam.x, .5, 2.4, 5, '#ff8a30', .6 * some);
   }
 }
@@ -176,7 +214,7 @@ function simples(j, n, dt) {
   else if (n.id === 'rede') { const a = R() * TAU; j.arcos.push({ a: [n.x, .1, n.z], b: [n.x + Math.cos(a) * 2.6, .1, n.z + Math.sin(a) * 2], t: .15 }); }
   else if (n.id === 'lanca' && n.fim && !n.visto) j.arcos.push({ a: [n.x0, 1.2, 1.4], b: [n.x0 + n.m * 24, 1.1, 25], t: .1 });
   else if (n.id === 'pedras' || n.id === 'gelo') for (const i of n.itens) { if (i.t < 0) solta(i.x, -i.t * 13, i.z, n.id === 'gelo' ? '#dff8ff' : '#7d6f60', n.id === 'gelo' ? .1 : .3, -6); }
-  else if (AURAS[n.id]) solta(j.cam.x + (R() < .5 ? -1 : 1), .8, 1.6, { manto: '#ff8a2c', armadura: '#a8764a', fonte: '#a9f0e4' }[n.id], .06, 1);
+  else if (AURAS[n.id] && n.id !== 'armadura') solta(j.cam.x + (R() < .5 ? -1 : 1), .8, 1.6, { manto: '#ff8a2c', armadura: '#a8764a', fonte: '#a9f0e4' }[n.id], .06, 1);
 }
 /** Projéteis novos sem 3D. */
 export const COR_TIRO = { vagalume: '#ff9a2e', peixe: '#a9dcf2', corte: '#a8f0d0' };

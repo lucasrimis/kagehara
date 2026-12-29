@@ -72,6 +72,8 @@ function hud() {
   document.body.classList.toggle('escolhendo', escolhendo()); por($('#dicaGestos'), escolhendo() ? t(toque ? 'Toque nos poderes da lista para escolher quais saem por gesto.' : 'Clique nos poderes da lista para escolher quais saem por gesto.') : '');
   if (jogo.modo === 'treino') { const p = TREINO[jogo.passo]; por($('#treino strong'), p ? `${jogo.passo + 1}/${TREINO.length}  ${t(toque && !camera ? NOMES_TOQUE[p[0]] : p[1])}` : t('Treino completo')); por($('#treino p'), t(p ? camera ? p[2] : toque ? TOQUE[p[0]] : p[3] : 'Continue praticando ou vá para o combate.')); $('#pular').hidden = !p; }
   let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = t('Conexão instável: esperando o rival…'); else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = t('Mostre suas mãos para a câmera'); else if (!rastreador.corpo) a = t('Afaste-se um pouco: preciso ver seu rosto e ombros'); else if (motor.modo === 'selos') a = motor.sequencia.length ? t('Selos: ') + motor.sequencia.map(s => t(NOMES_SELO[s])).join(' › ') : t('Duas mãos: modo selos'); }
+  document.body.classList.toggle('pedras', jogo.pedras);
+  if (jogo.pedras && jogo.ativo() && (!a || motor.modo === 'selos' && !motor.sequencia.length)) a = t(camera ? 'Mire em uma pedra e feche a mão' : toque ? 'Toque na pedra que quer lançar' : 'Clique na pedra que quer lançar');
   por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
 }
 
@@ -79,6 +81,7 @@ function hud() {
 function gesto(ev) {
   if (!jogo.ativo()) return;
   if (ev.tipo === 'arma') jogo.selecionarArma(ev.i);
+  else if (ev.tipo === 'fechar') { if (jogo.fechar()) motor.gastar(); } // pedras da armadura: saem ao fechar, não ao abrir
   else if (ev.tipo === 'lancar') jogo.arremessar(naTela(ev.x, ev.y));
   else if (ev.tipo === 'palmas') { if (jogo.repelir()) motor.sequencia = []; }
   else if (ev.tipo === 'empurrar') { if (jogo.carga) jogo.soltar(); }

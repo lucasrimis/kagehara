@@ -8,7 +8,7 @@ export const NATUREZAS = {
 };
 /** Natureza de cada poder. Armas ninja levam a natureza de quem as lança. */
 export const ELEMENTO = { brasa: 'fogo', fogo: 'fogo', semente: 'fogo', dragao: 'fogo', cinzas: 'fogo', brasas: 'fogo', tufao: 'vento', espiral: 'vento', garcas: 'vento', garca: 'vento', colosso: 'vento', raio: 'raio', punho: 'raio', trovao: 'raio', muralha: 'pedra', lama: 'pedra', rocha: 'pedra', granito: 'pedra', lua: 'mare', bolha: 'mare', veu: 'mare', repulsao: 'raio', mare: 'mare',
-  vagalumes: 'fogo', vagalume: 'fogo', lava: 'fogo', manto: 'fogo', leque: 'vento', corte: 'vento', vendaval: 'vento', calmaria: 'vento', corrente: 'raio', rede: 'raio', lanca: 'raio', espinhos: 'pedra', pedras: 'pedra', armadura: 'pedra', cardume: 'mare', peixe: 'mare', gelo: 'mare', fonte: 'mare' };
+  vagalumes: 'fogo', vagalume: 'fogo', lava: 'fogo', manto: 'fogo', leque: 'vento', corte: 'vento', vendaval: 'vento', calmaria: 'vento', corrente: 'raio', rede: 'raio', lanca: 'raio', espinhos: 'pedra', pedras: 'pedra', armadura: 'pedra', seixo: 'pedra', cardume: 'mare', peixe: 'mare', gelo: 'mare', fonte: 'mare' };
 /** Poder de cada combinação de sinais, na ordem de COMBOS (gestos.js). A mesma combinação muda de poder conforme a natureza. */
 export const PODERES = {
   fogo: ['brasa', 'semente', 'dragao', 'cinzas', 'vagalumes', 'lava', 'manto'],

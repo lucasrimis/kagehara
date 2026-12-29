@@ -100,3 +100,5 @@ body:not(.toque) #tecnicas li:not(.escolhida):not(.outra) .como.cam img { height
 .rolando #tecnicas li { flex: none; pointer-events: auto; touch-action: pan-y; cursor: pointer; } .rolando #tecnicas li:not(.grupo):hover { background-color: #e9d3b4; }
 .rolando #tecnicas .grupo { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; padding: 3px 10px; border: 0; background: var(--cor); color: #fffaf0; font: 15px var(--titulo); cursor: default; } .rolando #tecnicas .grupo i { font: 15px/1 var(--pincel); }
 .rolando.toque #tecnicas { height: min(190px, 48vh); } .rolando.toque #tecnicas li:not(.grupo) { min-height: 38px; } .rolando.toque #tecnicas .grupo { min-height: 0; font-size: 13px; }
+/* Com as pedras da armadura no ar, o painel do treino sai da frente delas. */
+.pedras #treino { visibility: hidden; }

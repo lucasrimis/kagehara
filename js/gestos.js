@@ -52,7 +52,7 @@ const SINAL_ARMA = { um: 0, lamina: 1, tres: 2 };
 
 /**
  * Regra central: DUAS mãos na câmera = selos; UMA mão = armas e o gesto punho › dois dedos.
- * atualizar(mãos, ms) devolve eventos: arma, lancar, palmas (contínuo), empurrar, selo, tecnica (i = posição em COMBOS).
+ * atualizar(mãos, ms) devolve eventos: arma, fechar, lancar, palmas (contínuo), empurrar, selo, tecnica (i = posição em COMBOS).
  */
 export class MotorGestos {
   constructor() { this.zerar(); }
@@ -62,8 +62,10 @@ export class MotorGestos {
     this.armado = false; this.fechadaDesde = null; this.fechadaVista = -1e9;
     this.alvo = null; this.palmasDesde = null; this.palmasVistas = -1e9;
     this.tamanhos = []; this.empurrao = -1e9; this.modo = null; this.vista = -1e9;
-    this.agora = 0; this.fechou = -1e9; this.doisDesde = null; this.doisVisto = -1e9; this.usado = false; this.tresAntes = false;
+    this.agora = 0; this.fechou = -1e9; this.doisDesde = null; this.doisVisto = -1e9; this.usado = false; this.tresAntes = false; this.gasto = false;
   }
+  /** Este fechar de mão já serviu para algo: não vira arma nem poder até a mão abrir. */
+  gastar() { this.gasto = true; this.armado = false; this.fechou = -1e9; }
   /** A primeira metade do gesto de uma mão (punho) acabou de ser vista. */
   get meio() { return this.agora - this.fechou < JANELA_UMA; }
   /** Punho e depois dois dedos, com uma mão. Verdadeiro uma vez, quando os dois dedos ficam firmes. */
@@ -116,8 +118,9 @@ export class MotorGestos {
     if (this._umaMao(m.sinal, t)) { this.armado = false; this.sequencia = []; ev.push({ tipo: 'tecnica', i: UMA_MAO }); }
     if (m.sinal === 'punho') {
       this.fechadaDesde ??= t; this.fechadaVista = t; this.alvo = { x: m.x, y: m.y };
-      if (t - this.fechadaDesde >= 80) { this.armado = true; this.fechou = t; }
+      if (t - this.fechadaDesde >= 80 && !this.gasto) { if (!this.armado) ev.push({ tipo: 'fechar' }); this.armado = true; this.fechou = t; }
     } else {
+      if (m.sinal && t - this.fechadaVista > 90) this.gasto = false;
       if (t - this.fechadaVista > 450) this.armado = false;
       if (this.armado && (m.sinal === 'palma' || (m.sinal === 'tres' && this.tresAntes))) { // três dedos numa leitura só pode ser engano ao mostrar dois
         this.armado = false; this.fechou = -1e9; ev.push({ tipo: 'lancar', ...this.alvo }); // mira de quando a mão ainda estava fechada
