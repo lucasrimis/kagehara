@@ -639,7 +639,7 @@ export class Jogo {
       else if (p.tipo === 'colosso') E.gigante(...o, 1.15, t * 9); else if (p.tipo === 'rocha') E.rocha(...o, .62, p.rot * .3, .5); else if (p.tipo === 'dragao') E.dragao(this._corpoTiro(p), .62, t, [p.vx, p.vy, p.vz]);
       else if (p.tipo === 'garca') E.garca(o, p.vx, p.vz, .34, p.rot);
       else if (p.tipo === 1) { const b = plano(p, .6, -.4), g = p.rot * 1.3, c = Math.cos(g), s = Math.sin(g); E.arma(1, o, b.X.map((v, i) => v * c + b.Z[i] * s), b.Y, b.X.map((v, i) => -v * s + b.Z[i] * c), .8, t); }
-      else { const { d, l, u } = p.inimigo ? this._base(p, -.42, .25) : this._base(p, .5, -.3); E.arma(p.tipo, o, l, u[1] < 0 ? u.map(v => -v) : u, d, 1.15, t); }
+      else { const { d, l, u } = this._voo(p); E.arma(p.tipo, o, l, u, d, 1.15, t); }
       if (typeof p.tipo === 'number' && p.z > 1.6) { const n = this.natureza, cor = p.inimigo ? '#ff6a4a' : NATUREZAS[n].cor, k = .05; E.risco(o, [p.x - p.vx * k, p.y - p.vy * k, Math.max(.4, p.z - p.vz * k)], .05, cor, .55); }
     }
     for (const k of this.cortes) {
@@ -771,10 +771,15 @@ export class Jogo {
     const v = Math.hypot(p.vx, p.vz), a = Math.atan2(p.vy, v) + arfa, g = Math.atan2(p.vx, p.vz) + guina, d = [Math.sin(g) * Math.cos(a), Math.sin(a), Math.cos(g) * Math.cos(a)], h = Math.hypot(d[0], d[2]) || 1, l = [d[2] / h, 0, -d[0] / h];
     return { d, l, u: [d[1] * l[2] - d[2] * l[1], d[2] * l[0] - d[0] * l[2], d[0] * l[1] - d[1] * l[0]] };
   }
-  /** Sem um leve ângulo, a arma seria vista só por trás; ele mostra o corpo deitado e a ponta no alvo. */
+  /** Kunai no ar: sai da mão torta e se endireita em ~0,2 s; depois segue reta, com a ponta no alvo.
+      Sobra só um fio de ângulo para cima, sem desvio para os lados: vista exatamente por trás, ela viraria um ponto. */
+  _voo(p) {
+    const q = p.inimigo ? 0 : Math.pow(1 - Math.min(1, p.rot / 16 / .22), 2), b = this._base(p, p.inimigo ? -.16 : .16 + .5 * q, -.55 * q), r = -.9 * q, c = Math.cos(r), n = Math.sin(r), k = b.u[1] < 0 ? -1 : 1, u = b.u.map(v => v * k);
+    return { d: b.d, l: b.l.map((v, i) => v * c + u[i] * n), u: u.map((v, i) => v * c - b.l[i] * n) };
+  }
   _eixo(p, tam) {
-    const { d, l, u } = p.inimigo ? this._base(p, -.42, .25) : this._base(p, .5, -.3), s = u[1] < 0 ? -tam : tam;
-    return (a, b, k) => { const q = this.proj(p.x + l[0] * a * tam + u[0] * b * s + d[0] * k * tam, p.y + u[1] * b * s + d[1] * k * tam, Math.max(.3, p.z + l[2] * a * tam + u[2] * b * s + d[2] * k * tam)); return [q.x, q.y]; };
+    const { d, l, u } = this._voo(p), s = tam;
+    return (a, b, k) => { const q = this.proj(p.x + l[0] * a * tam + u[0] * b * s + d[0] * k * tam, p.y + l[1] * a * tam + u[1] * b * s + d[1] * k * tam, Math.max(.3, p.z + l[2] * a * tam + u[2] * b * s + d[2] * k * tam)); return [q.x, q.y]; };
   }
   /** Plano quase horizontal: levanta a frente (arfa) e tomba para o lado (rola), em radianos. */
   _plano(p, arfa, rola, tam = 1) {
