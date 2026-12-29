@@ -41,11 +41,11 @@ export const POSES = {
 
 /**
  * Combinações de sinais com as duas mãos. As três primeiras são sequências (as duas mãos com o mesmo sinal);
- * a última é um gesto só: uma palma e um punho ao mesmo tempo.
+ * a última é um gesto só: dois dedos numa mão e punho na outra. Não usa a palma, porque punho e palma já lançam a arma.
  * Nenhuma pode terminar com outra inteira, senão a mais curta dispararia antes.
  */
-export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['palma', 'punho']];
-const MISTO = 3, FIRME = 200, FIRME_MISTO = 450; // ms parado no sinal; o misto pede mais, para não sair sem querer
+export const COMBOS = [['chifre', 'punho'], ['palma', 'lamina', 'chifre'], ['lamina', 'punho', 'palma'], ['lamina', 'punho']];
+const MISTO = 3, FIRME = 200, FIRME_MISTO = 400, FIRME_TROCA = 700; // ms parado no sinal; o misto pede mais, e mais ainda logo depois da Lâmina, quando uma mão pode só ter fechado antes da outra
 export const NOMES_SELO = { lamina: 'Lâmina', punho: 'Pedra', palma: 'Céu', chifre: 'Chifre' };
 const SINAL_ARMA = { um: 0, lamina: 1, tres: 2 };
 
@@ -60,11 +60,11 @@ export class MotorGestos {
     this.sinal = null; this.sinalDesde = 0; this.sinalVisto = 0; this.emitido = false;
     this.armado = false; this.fechadaDesde = null; this.fechadaVista = -1e9;
     this.alvo = null; this.palmasDesde = null; this.palmasVistas = -1e9;
-    this.tamanhos = []; this.empurrao = -1e9; this.modo = null; this.vista = -1e9;
+    this.tamanhos = []; this.empurrao = -1e9; this.modo = null; this.vista = -1e9; this.posMisto = false;
   }
-  _segurar(sinal, t, ms) { // verdadeiro uma vez, quando o sinal fica estável
+  _segurar(sinal, t, ms, folga = 130) { // verdadeiro uma vez, quando o sinal fica estável
     if (sinal && sinal === this.sinal) this.sinalVisto = t;
-    else if (sinal || t - this.sinalVisto > 130) {
+    else if (sinal || t - this.sinalVisto > folga) {
       this.sinal = sinal; this.sinalDesde = this.sinalVisto = t; this.emitido = false;
     }
     if (this.sinal && sinal && !this.emitido && t - this.sinalDesde >= ms) return this.emitido = true;
@@ -74,7 +74,7 @@ export class MotorGestos {
     const ev = [];
     if (this.sequencia.length && t - this.ultimoSelo > 4000) this.sequencia = [];
     if (!maos.length) {
-      if (t - this.vista > 250) { this.modo = null; this.armado = false; this.fechadaDesde = null; this.tamanhos = []; this._segurar(null, t, 0); }
+      if (t - this.vista > 250) { this.modo = null; this.armado = this.posMisto = false; this.fechadaDesde = null; this.tamanhos = []; this._segurar(null, t, 0); }
       return ev;
     }
     this.vista = t;
@@ -85,11 +85,12 @@ export class MotorGestos {
         if (t - this.palmasVistas > 200) this.palmasDesde = t;
         this.palmasVistas = t; if (t - this.palmasDesde >= 120) ev.push({ tipo: 'palmas' });
       }
-      const [a, b] = [maos[0].sinal, maos[1].sinal], misto = (a === 'palma' && b === 'punho') || (a === 'punho' && b === 'palma');
+      const [a, b] = [maos[0].sinal, maos[1].sinal], misto = (a === 'lamina' && b === 'punho') || (a === 'punho' && b === 'lamina');
       const s = misto ? 'misto' : a === b && NOMES_SELO[a] ? a : null;
-      if (!this._segurar(s, t, misto ? FIRME_MISTO : FIRME)) return ev;
-      if (misto) { this.sequencia = []; ev.push({ tipo: 'tecnica', i: MISTO }); return ev; }
-      if ( this.sequencia.at(-1) !== s) {
+      const trocando = this.sequencia.at(-1) === 'lamina' && t - this.ultimoSelo < 1500;
+      if (!this._segurar(s, t, misto ? (trocando ? FIRME_TROCA : FIRME_MISTO) : FIRME, this.sinal === 'misto' ? 260 : 130)) return ev;
+      if (misto) { this.sequencia = []; this.posMisto = true; ev.push({ tipo: 'tecnica', i: MISTO }); return ev; }
+      if (this.sequencia.at(-1) !== s) {
         this.sequencia = [...this.sequencia, s].slice(-4); this.ultimoSelo = t;
         ev.push({ tipo: 'selo', nome: s });
         const i = COMBOS.findIndex((seq, n) => n !== MISTO && seq.every((x, k) => this.sequencia[this.sequencia.length - seq.length + k] === x));
@@ -101,7 +102,8 @@ export class MotorGestos {
     if (t - this.duasMaos < 500) return ev;
     if (this.modo !== 'armas') { this.modo = 'armas'; this.sinal = null; }
     const m = maos[0];
-    if (m.sinal === 'punho') {
+    if (m.sinal && m.sinal !== 'punho') this.posMisto = false;
+    if (m.sinal === 'punho' && !this.posMisto) { // o punho que sobrou do gesto de dois dedos e punho não arma lançamento
       this.fechadaDesde ??= t; this.fechadaVista = t; this.alvo = { x: m.x, y: m.y };
       if (t - this.fechadaDesde >= 80) this.armado = true;
     } else {
@@ -117,7 +119,7 @@ export class MotorGestos {
       this.empurrao = t; ev.push({ tipo: 'empurrar', x: m.x, y: m.y });
     }
     this.tamanhos.push({ t, tam: m.tam });
-    if (this._segurar(m.sinal, t, 380) && m.sinal in SINAL_ARMA) ev.push({ tipo: 'arma', i: SINAL_ARMA[m.sinal] });
+    if (this._segurar(m.sinal, t, 380) && m.sinal in SINAL_ARMA && t - this.duasMaos > 1200) ev.push({ tipo: 'arma', i: SINAL_ARMA[m.sinal] });
     return ev;
   }
 }

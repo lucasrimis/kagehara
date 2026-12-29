@@ -41,9 +41,9 @@ const escolhidos = () => { if (escolhaDe !== jogo.natureza) { escolhaDe = jogo.n
 const escolher = id => { escolhidos()[COMBO[id]] = id; motor.sequencia = []; som.tocar('selo'); };
 const escolhendo = () => camera && jogo.modo === 'treino';
 const EMOJI = { lamina: '✌️', punho: '✊', palma: '✋', chifre: '🤘' }, LANCAR = '<i>✊</i>›<i>✋</i>';
-const sinalUnico = i => i === COMBOS.length - 1; // uma palma e um punho ao mesmo tempo
+const sinalUnico = i => i === COMBOS.length - 1; // dois dedos numa mão e punho na outra
 const gestoDe = id => (sinalUnico(COMBO[id]) ? '' : '2× ') + COMBOS[COMBO[id]].map(s => `<i role="img" aria-label="${t(NOMES_SELO[s])}">${EMOJI[s]}</i>`).join(sinalUnico(COMBO[id]) ? '+' : '›');
-const iconesDe = id => sinalUnico(COMBO[id]) ? `<img src="${iconeSelo('palma', 'punho')}" alt="${t('Uma palma e um punho')}" title="${t('Uma palma e um punho')}">` : COMBOS[COMBO[id]].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('');
+const iconesDe = id => sinalUnico(COMBO[id]) ? `<img src="${iconeSelo('lamina', 'punho')}" alt="${t('Dois dedos numa mão e punho na outra')}" title="${t('Dois dedos numa mão e punho na outra')}">` : COMBOS[COMBO[id]].map(s => `<img src="${iconeSelo(s)}" alt="${t(NOMES_SELO[s])}" title="${t(NOMES_SELO[s])}">`).join('');
 $('#armas').innerHTML = ARMAS.map((a, i) => `<li><img src="${iconeArma(i)}" alt=""><b>${t(a.nome)}</b><small data-cam="${i + 1} ${t(i ? 'dedos' : 'dedo')}" data-tec="${t('tecla')} ${'QWE'[i]}"></small><span class="ges">${['☝️', '✌️', `3 ${t('dedos')}`][i]}</span><span class="ges lancar">${LANCAR}</span></li>`).join('');
 $('#tecnicas').innerHTML = Object.entries(TECNICAS).map(([id, T], i) => `<li data-id="${id}" style="--cor:${T.cor}"><b>${t(T.nome)}</b><span class="custo">${T.custo}</span><span class="como cam">${iconesDe(id)}${T.mais ? `<em>${t(T.mais)}</em>` : ''}</span><span class="como tec">${t('tecla')} ${TECLAS[i].toUpperCase()}</span><span class="ges">${gestoDe(id)}</span></li>`).join('');
 const el = { vida: $('#vida i'), ki: $('#ki i'), onda: $('#onda'), pontos: $('#pontos'), combo: $('#combo'), armas: [...$('#armas').children], tecs: [...$('#tecnicas').children], treino: $('#treino'), aviso: $('#aviso'), chefe: $('#chefe') };
