@@ -510,7 +510,7 @@ function clarear(q) {
 }
 /** Desenha o inimigo com os pés na origem, a partir das poses prontas. */
 export function mostrarInimigo(c, e, t) {
-  const pose = POSES_CLA[e.estado] ? e.estado : 'parado', n = POSES_CLA[pose], volta = pose === 'correr' ? e.fase / TAU : t * (pose === 'preparar' ? 3 : 1.1) + e.id * .37;
+  const pose = e.estado === 'conjurar' ? 'preparar' : POSES_CLA[e.estado] ? e.estado : 'parado', n = POSES_CLA[pose], volta = pose === 'correr' ? e.fase / TAU : t * (pose === 'preparar' ? 3 : 1.1) + e.id * .37;
   const q = quadroPintado(e.tipo, e.cla, pose, Math.floor((volta - Math.floor(volta)) * n) % n); c.drawImage(e.flash > 0 ? clarear(q) : q, -220, -340, 440, 370);
 }
 let vezCla = 0;
