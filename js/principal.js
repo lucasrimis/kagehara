@@ -1,4 +1,4 @@
-import { Jogo, ARMAS, CLAS, TECNICAS, TREINO, elenco } from './jogo.js';
+import { Jogo, ARMAS, CLAS, TECNICAS, TREINO, elenco, roundDe, POR_CLA } from './jogo.js';
 import { MotorGestos, COMBOS, UMA_MAO, NOMES_SELO } from './gestos.js';
 import { iconeArma, iconeSelo, iconeUmaMao, poseEm, escalaCla, prepararCla, urlPincelada } from './arte.js';
 import { Rastreador } from './rastreio.js';
@@ -23,7 +23,7 @@ for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('
 const jogo = new Jogo($('#tela'), som, {
   fim(venceu, j) {
     $('#fim h2').textContent = t(venceu ? 'O vale está salvo' : 'Você caiu');
-    $('#fim p').textContent = venceu ? t('O Mestre Mariposa foi derrotado.') : t('O {0} venceu na onda {1}.', t(CLAS[j.cla || 'mariposa'][0]), j.onda);
+    $('#fim p').textContent = venceu ? t('O Mestre Mariposa foi derrotado.') : t('O {0} venceu no round {1}.', t(CLAS[j.cla || 'mariposa'][0]), roundDe(j.onda));
     $('#fim dl').innerHTML = `<div><dt>${t('Pontos')}</dt><dd>${j.pontos.toLocaleString(local)}</dd></div><div><dt>${t('Maior combo')}</dt><dd>${j.maxCombo}</dd></div>`;
     setTimeout(() => mostrar('fim'), 900);
   },
@@ -61,7 +61,7 @@ function arrumarLista() {
 function hud() {
   arrumarLista();
   el.vida.style.clipPath = `inset(0 ${100 - jogo.vida}% 0 0)`; el.ki.style.clipPath = `inset(0 ${100 - jogo.ki}% 0 0)`;
-  por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : t('Onda {0} de 5', jogo.onda)); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
+  por(el.onda, duelo.ativo ? `${t('Rodada {0}', duelo.n)} · ${t('{0} a {1}', duelo.meus, duelo.dele)}` : jogo.modo === 'treino' ? t('Treino') : `${t(CLAS[jogo.cla || 'sapo'][0])} · ${t('Round {0} de {1}', roundDe(Math.max(1, jogo.onda)), POR_CLA)}`); por(el.pontos, jogo.pontos.toLocaleString(local)); por(el.combo, jogo.combo > 1 ? t('{0} acertos', jogo.combo) : '');
   el.armas.forEach((li, i) => li.classList.toggle('ativa', i === jogo.arma)); por(el.armas[2].querySelector('b'), `${t('Papel bomba')} ×${jogo.bombas}`);
   for (const li of el.tecs) {
     const id = li.dataset.id; li.classList.toggle('sem', jogo.ki < jogo.custo(id)); li.hidden = !jogo.temPoder(id); li.classList.toggle('minha', jogo.livre && ELEMENTO[id] === jogo.natureza); { const e = escolhendo(), sim = e && escolhidos()[COMBO[id]] === id; li.classList.toggle('escolhida', sim); li.classList.toggle('outra', e && !sim); if (e) li.setAttribute('aria-pressed', sim); else li.removeAttribute('aria-pressed'); } por(li.querySelector('.custo'), String(jogo.custo(id)));

@@ -50,15 +50,24 @@ const TIPOS = {
 /** Cada nível traz um clã, e cada clã luta do seu jeito (ver _jeito). */
 export const CLAS = { sapo: ['Clã do Sapo', '蛙'], macaco: ['Clã do Macaco', '猿'], cobra: ['Clã da Cobra', '蛇'], lesma: ['Clã da Lesma', '蛞'], mariposa: ['Clã Mariposa', '蛾'] };
 const NIVEIS = ['sapo', 'macaco', 'cobra', 'lesma', 'mariposa'];
-/** Quem precisa estar pintado em cada nível. */
-export const elenco = n => { const cla = NIVEIS[n - 1]; return [...new Set([...ONDAS[n - 1], ...(cla === 'mariposa' ? ['batedor', 'atirador'] : [])])].map(q => [q, cla]); };
-const ONDAS = [
-  ['batedor', 'batedor', 'batedor', 'batedor', 'bruto'],
-  ['batedor', 'atirador', 'batedor', 'batedor', 'atirador', 'batedor', 'bruto'],
-  ['batedor', 'bruto', 'atirador', 'batedor', 'batedor', 'atirador', 'batedor'],
-  ['atirador', 'bruto', 'batedor', 'batedor', 'atirador', 'bruto', 'batedor', 'batedor', 'atirador'],
-  ['mestre'],
-];
+/** Rounds de cada clã: b = batedor, a = atirador, G = grandão, M = Mestre. O maior fica para o último. */
+const ROUNDS = {
+  sapo: ['bbb', 'babb', 'bbabG'],
+  macaco: ['bbab', 'babba', 'abbabG'],
+  cobra: ['babba', 'abbabb', 'babGab'],
+  lesma: ['abbab', 'babGba', 'aGbabGb'],
+  mariposa: ['babbab', 'abGbabG', 'M'],
+};
+const LETRA = { b: 'batedor', a: 'atirador', G: 'bruto', M: 'mestre' };
+export const POR_CLA = 3;
+const ONDAS = NIVEIS.flatMap(c => ROUNDS[c].map(r => [...r].map(l => LETRA[l])));
+export const nivelDe = onda => Math.ceil(onda / POR_CLA), roundDe = onda => (onda - 1) % POR_CLA + 1;
+/** Quem precisa estar pintado em cada onda: o clã inteiro de uma vez, para não repintar entre os rounds. O Mestre chega só no fim. */
+export const elenco = n => {
+  const cla = NIVEIS[nivelDe(n) - 1], ini = (nivelDe(n) - 1) * POR_CLA, chefe = ONDAS[n - 1].includes('mestre');
+  const quem = chefe ? ['mestre', 'batedor', 'atirador'] : ONDAS.slice(ini, ini + POR_CLA).flat().filter(q => q !== 'mestre');
+  return [...new Set(quem)].map(q => [q, cla]);
+};
 export const TREINO = [
   ['mao', 'Levante uma mão', 'Mostre a palma para a câmera. A mira na tela segue a sua mão.', 'Mova o mouse.'],
   ['acerto', 'Feche a mão e abra rápido', 'Com uma mão só, mire em um boneco, feche a mão e abra para lançar.', 'Mire e clique para lançar.'],
@@ -107,10 +116,10 @@ export class Jogo {
     if (modo === 'treino') { this.livre = true; this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda(); else if (modo === 'duelo') A.prepararCla([['rival']]);
   }
   proximaOnda() {
-    this.onda++; this.cla = NIVEIS[this.onda - 1]; this.preparar(this.onda); this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = this.onda >= 3 ? 2 : 1; this.som.tocar('onda');
-    this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : CLAS[this.cla][0], CLAS[this.cla][1], '#b23b2a');
+    this.onda++; const nivel = nivelDe(this.onda), round = roundDe(this.onda); this.cla = NIVEIS[nivel - 1]; this.preparar(this.onda); this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = nivel >= 3 || round === POR_CLA ? 2 : 1; this.som.tocar('onda');
+    this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : round === 1 ? CLAS[this.cla][0] : t('Round {0}', round), CLAS[this.cla][1], '#b23b2a');
   }
-  preparar(n) { if (this.preparou === n) return; this.preparou = n; A.prepararCla(elenco(n)); }
+  preparar(n) { const quem = elenco(n), k = quem.join(); if (this.preparou === k) return; this.preparou = k; A.prepararCla(quem); }
   criar(tipo, x = (R() - .5) * 5, z = 36) {
     const T = TIPOS[tipo], e = { ...T, tipo, x, z, y: 0, max: T.vida, id: this.id++, fase: R() * 6, estado: tipo === 'boneco' ? 'parado' : 'correr', t: 0, flash: 0, nat: tipo === 'boneco' || tipo === 'rival' ? null : Object.keys(NATUREZAS)[Math.floor(R() * 5)], faixaX: (R() - .5) * 2.2, zig: R() * 6, alvoZ: tipo === 'atirador' ? 11 + R() * 5 : tipo === 'mestre' ? 13 : 2.7, golpes: 0 };
     if (this.cla && tipo !== 'boneco' && tipo !== 'rival') { e.cla = this.cla; if (e.cla === 'lesma') e.vida = e.max = Math.ceil(e.vida * 1.5); }
@@ -501,9 +510,9 @@ export class Jogo {
       if (this.entrada.maos.length) this.feitos.add('mao');
       const p = TREINO[this.passo]; if (p && this.feitos.has(p[0])) { this.passo++; this.feitos.clear(); if (this.carga && TREINO[this.passo]?.[0] !== 'soltar') this.carga = null; this.som.tocar('selo'); }
     } else if (this.modo === 'combate') {
-      if (this.fila.length && (this.proxSpawn -= dt) <= 0 && this.inimigos.length < 6) { this.criar(this.fila.shift()); this.proxSpawn = Math.max(1.1, 2.7 - this.onda * .3); }
+      if (this.fila.length && (this.proxSpawn -= dt) <= 0 && this.inimigos.length < 6) { this.criar(this.fila.shift()); this.proxSpawn = Math.max(1.1, 2.6 - nivelDe(this.onda) * .25 - roundDe(this.onda) * .1); }
       if (!this.fila.length && !this.inimigos.length && this.onda < ONDAS.length) this.preparar(this.onda + 1); // o próximo clã é pintado no intervalo
-      if (!this.fila.length && !this.inimigos.length && (this.espera += dt) > 2) { if (this.onda >= ONDAS.length) this.acabar(true); else { this.vida = Math.min(100, this.vida + 25); this.proximaOnda(); } }
+      if (!this.fila.length && !this.inimigos.length && (this.espera += dt) > 2) { if (this.onda >= ONDAS.length) this.acabar(true); else { this.vida = Math.min(100, this.vida + (roundDe(this.onda) === POR_CLA ? 40 : 15)); this.proximaOnda(); } }
     }
   }
   /** Ponto que comanda a mira: a mão, ou o meio entre as duas. */
@@ -593,7 +602,7 @@ export class Jogo {
     if (e.estado === 'correr' && e.tipo === 'bruto' && e.podT <= 0 && e.z > 7 && e.z < 25 && e.y < .05 && this._podeConjurar(e)) this._conjurar(e);
     if (e.estado === 'correr') {
       const j = this._jeito(e, dt); e.fase += dt * (e.vel * 1.9); e.zig += dt * j.zig; const alvoX = (e.alvoZ < 4 ? this.cam.x + e.faixaX * .55 : e.faixaX * 1.9) + (e.z > 7 && (e.tipo === 'batedor' || e.cla === 'cobra') ? Math.sin(e.zig) * j.larg : 0);
-      e.x += lim(alvoX - e.x, -3, 3) * dt * 1.8; e.z -= e.vel * j.vel * dt * (this.onda > 3 ? 1.12 : 1);
+      e.x += lim(alvoX - e.x, -3, 3) * dt * 1.8; e.z -= e.vel * j.vel * dt * (nivelDe(this.onda) > 3 ? 1.12 : 1);
       if (e.z <= e.alvoZ) { e.z = e.alvoZ; e.t = 0; if (e.cla === 'sapo' && !e.lama) e.y = 0; e.estado = e.alvoZ < 4 ? 'preparar' : 'mirar'; if (e.estado === 'preparar') { e.golpeX = this.cam.x; this.som.tocar('alerta'); } }
     } else if (e.estado === 'mirar') { // ataque à distância
       e.fase += dt * 2; const ritmo = e.tipo === 'mestre' ? 2.3 : 2.6;
