@@ -108,15 +108,16 @@ export class Jogo {
   temPoder(id) { return this.livre || ELEMENTO[id] === this.natureza; }
   zerar() {
     this.ef?.zerar(); this.dicaT = 0;
-    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [], cla: null, marca: null, veneno: 0, venenoT: 0, preparou: 0,
+    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, volta: null, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [], cla: null, marca: null, veneno: 0, venenoT: 0, preparou: 0,
       novos: [], lentoT: 0, arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, vaga: null, vagaRival: null, lama: null, lamaT: 0, giro: null, dragao: null, trovao: null, brota: null, bolha: null, veu: null, cinzas: null, presoT: 0, soltoT: 0, arcos: [], raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
   }
-  comecar(modo) {
-    this.zerar(); this.modo = modo; this.som.tensao = 1;
+  /** volta: { onda, pontos } para recomeçar a luta no clã em que o jogador caiu. */
+  comecar(modo, volta = null) {
+    this.zerar(); this.modo = modo; this.som.tensao = 1; if (volta) { this.onda = volta.onda - 1; this.pontos = volta.pontos; }
     if (modo === 'treino') { this.livre = true; this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda(); else if (modo === 'duelo') A.prepararCla([['rival']]);
   }
   proximaOnda() {
-    this.onda++; const nivel = nivelDe(this.onda), round = roundDe(this.onda); this.cla = NIVEIS[nivel - 1]; this.preparar(this.onda); this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = nivel >= 3 || round === POR_CLA ? 2 : 1; this.som.tocar('onda');
+    this.onda++; const nivel = nivelDe(this.onda), round = roundDe(this.onda); this.cla = NIVEIS[nivel - 1]; if (round === 1) this.volta = { onda: this.onda, pontos: this.pontos }; this.preparar(this.onda); this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = nivel >= 3 || round === POR_CLA ? 2 : 1; this.som.tocar('onda');
     this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : round === 1 ? CLAS[this.cla][0] : t('Round {0}', round), CLAS[this.cla][1], '#b23b2a');
   }
   preparar(n) { const quem = elenco(n), k = quem.join(); if (this.preparou === k) return; this.preparou = k; A.prepararCla(quem); }

@@ -20,11 +20,13 @@ const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco pa
 const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', combo: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
 const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas da lista de poderes');
 for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('aria-pressed', b.dataset.l === idioma); b.onclick = () => trocarIdioma(b.dataset.l); }
+let volta = null; // onde a luta recomeça depois de uma derrota
 const jogo = new Jogo($('#tela'), som, {
   fim(venceu, j) {
     $('#fim h2').textContent = t(venceu ? 'O vale está salvo' : 'Você caiu');
     $('#fim p').textContent = venceu ? t('O Mestre Mariposa foi derrotado.') : t('O {0} venceu no round {1}.', t(CLAS[j.cla || 'mariposa'][0]), roundDe(j.onda));
     $('#fim dl').innerHTML = `<div><dt>${t('Pontos')}</dt><dd>${j.pontos.toLocaleString(local)}</dd></div><div><dt>${t('Maior combo')}</dt><dd>${j.maxCombo}</dd></div>`;
+    volta = venceu ? null : j.volta; $('#deNovo').textContent = volta?.onda > 1 ? t('Recomeçar no {0}', t(CLAS[j.cla][0])) : t('Lutar de novo');
     setTimeout(() => mostrar('fim'), 900);
   },
 });
@@ -141,7 +143,7 @@ const marcarNatureza = () => { for (const b of document.querySelectorAll('#natur
 const escolherNatureza = f => { depoisDaNatureza = f; marcarNatureza(); mostrar('natureza'); };
 for (const b of document.querySelectorAll('#naturezas button')) b.onclick = () => { jogo.natureza = b.dataset.n; guardar(jogo.natureza); marcarNatureza(); som.tocar('selo'); depoisDaNatureza?.(); };
 $('#voltarNatureza').onclick = () => mostrar('modos'); marcarNatureza();
-const comecar = modo => { telaCheia(); manterAcesa(); motor.zerar(); mostrar(null); jogo.comecar(modo); };
+const comecar = (modo, de = null) => { telaCheia(); manterAcesa(); motor.zerar(); mostrar(null); jogo.comecar(modo, de); };
 /* Duelo online */
 const rede = new Rede({
   aoLigar() { por($('#estadoSala'), ''); motor.zerar(); telaCheia(); manterAcesa(); mostrar(null); duelo.iniciar(); },
@@ -193,7 +195,7 @@ $('#comCamera').onclick = async () => {
   b.disabled = false;
 };
 $('#comMouse').onclick = () => { som.iniciar(); aposEntrada(); };
-$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#lutar').onclick = () => { if (jogo.ativo()) jogo.zerar(); escolherNatureza(() => comecar('combate')); }; $('#deNovo').onclick = () => { if (!duelo.ativo) return comecar('combate'); $('#deNovo').disabled = true; duelo.pedirRevanche(); };
+$('#irTreino').onclick = () => comecar('treino'); $('#irCombate').onclick = $('#lutar').onclick = () => { if (jogo.ativo()) jogo.zerar(); escolherNatureza(() => comecar('combate')); }; $('#deNovo').onclick = () => { if (!duelo.ativo) return comecar('combate', volta); $('#deNovo').disabled = true; duelo.pedirRevanche(); };
 $('#pular').onclick = () => { jogo.passo++; jogo.feitos.clear(); }; $('#continuar').onclick = () => { telaCheia(); manterAcesa(); pausar(); };
 for (const b of document.querySelectorAll('.sair')) b.onclick = () => { if (duelo.ativo) sairDuelo(); jogo.zerar(); som.tensao = 0; mostrar('modos'); };
 
