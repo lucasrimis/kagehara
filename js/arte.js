@@ -101,6 +101,8 @@ function sprite(w, h, f) { const s = document.createElement('canvas'); s.width =
 /* ---------- Cenário ---------- */
 /* Luz do poente: vem da direita e do alto. Copas em camadas, do escuro de dentro para as folhas acesas por fora. */
 const mistura = (a, b, k) => { const f = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), p = f(a), q = f(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * Math.max(0, Math.min(1, k)))).join(',')})`; };
+/** Mistura duas cores hexadecimais e devolve hexadecimal. */
+function mistura2(a, b, k) { const f = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), p = f(a), q = f(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
 function tronco(c, pts, l0, l1, r, esc = '#1d1512', cla = '#8a6444') {
   const n = 60, em = k => { const u = k * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(u)), f = u - i, s = f * f * (3 - 2 * f); return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * s, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; };
   c.lineCap = 'butt'; for (let i = 0; i < n; i++) {
@@ -120,6 +122,48 @@ const bordo = n => sprite(400, 500, (c, w, h) => {
   copa(c, tufos, r, '#2c0d0a', '#9c2b16', '#ff9a4a', 5.2, 620, folhinha(c, r));
   for (let i = 0; i < 26; i++) folhinha(c, r)(60 + r() * 290, h - 6 - r() * 10, 4, mistura('#4a140c', '#c4562a', r()));
 });
+/* Folhas soltas ao vento: bordo de sete pontas e folha comprida, com frente, verso, nervuras e cabinho. */
+const LADO_FOLHA = 112;
+function folhaSolta(n, bordoReal, esc, med, cla, verso) {
+  return sprite(LADO_FOLHA, LADO_FOLHA, c => {
+    const r = semente(n), pts = [], veias = []; c.translate(56, 64); c.lineCap = c.lineJoin = 'round';
+    if (verso) { esc = mistura2(esc, '#b98d6a', .35); med = mistura2(med, '#d9b08a', .42); cla = mistura2(cla, '#ecd2ac', .4); }
+    if (bordoReal) {
+      const pontas = [[-2.18, 25], [-1.42, 40], [-.7, 47], [0, 53], [.7, 47], [1.42, 40], [2.18, 25]].map(([a, q]) => [a + (r() - .5) * .1, q * (.92 + r() * .14)]);
+      const em = (a, q) => [Math.sin(a) * q, -Math.cos(a) * q]; pts.push([0, 5]);
+      pontas.forEach(([a, q], i) => {
+        const L = i ? (a + pontas[i - 1][0]) / 2 : a - .38, D = i < 6 ? (a + pontas[i + 1][0]) / 2 : a + .38;
+        if (!i) pts.push(em(L, 9));
+        for (const f of [.52, .7, .86]) { const w = (1 - f) * .36 + .03; pts.push(em(a - w * 1.25, q * f), em(a - w * .8, q * (f - .02))); }
+        pts.push(em(a, q));
+        for (const f of [.86, .7, .52]) { const w = (1 - f) * .36 + .03; pts.push(em(a + w * .8, q * (f - .02)), em(a + w * 1.25, q * f)); }
+        pts.push(em(D, i < 6 ? 17 : 9)); veias.push([[0, 3], em(a, q * .9)]);
+        for (const f of [.4, .58]) for (const l of [-1, 1]) veias.push([em(a, q * f), em(a + l * .14, q * (f + .17))]);
+      });
+    } else {
+      for (let i = 0; i <= 26; i++) { const f = i / 26, w = Math.sin(Math.PI * Math.pow(f, .8)) * 17 + (i % 2 ? 1.1 : 0); pts.push([w, 22 - f * 72]); }
+      for (let i = 25; i > 0; i--) { const f = i / 26, w = Math.sin(Math.PI * Math.pow(f, .8)) * 17 + (i % 2 ? 1.1 : 0); pts.push([-w, 22 - f * 72]); }
+      veias.push([[0, 22], [0, -46]]); for (let i = 1; i < 8; i++) for (const l of [-1, 1]) veias.push([[0, 20 - i * 8], [l * Math.sin(Math.PI * Math.pow((i + .6) / 9, .8)) * 13.5, 12 - i * 8.4]]);
+    }
+    c.strokeStyle = mistura2(esc, '#3a1a10', .4); c.lineWidth = 2.6; c.beginPath(); c.moveTo(0, bordoReal ? 3 : 20); c.quadraticCurveTo(3, 28, 9, 42); c.stroke();
+    c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath();
+    const g = c.createLinearGradient(-34, 20, 34, -44); g.addColorStop(0, esc); g.addColorStop(.5, med); g.addColorStop(1, cla); c.fillStyle = g; c.fill();
+    c.save(); c.clip();
+    for (let i = 0; i < 26; i++) { c.globalAlpha = .07 + r() * .12; circ(c, (r() - .5) * 90, (r() - .7) * 90, 3 + r() * 9, r() < .5 ? esc : cla); }
+    for (let i = 0; i < 9; i++) { c.globalAlpha = .3; circ(c, (r() - .5) * 76, (r() - .7) * 76, .7 + r() * 1.6, '#3b1a10'); }
+    c.globalAlpha = 1; c.restore();
+    c.globalAlpha = .75; c.strokeStyle = verso ? mistura2(esc, '#3a1a10', .3) : mistura2(cla, '#ffe2ac', .5);
+    veias.forEach(([p, q], i) => { c.lineWidth = Math.hypot(q[0] - p[0], q[1] - p[1]) > 18 ? 1.5 : .8; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); });
+    c.globalAlpha = .5; c.lineWidth = 1; c.strokeStyle = esc; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke(); c.globalAlpha = 1;
+  });
+}
+const FOLHAS = [[1, '#6d150e', '#b8301b', '#ea6a34'], [1, '#8a2c0f', '#d4571f', '#f7a04a'], [1, '#8f4a12', '#d98a26', '#f6c860'], [0, '#74300f', '#b9672a', '#e2a052'], [1, '#54120f', '#96241a', '#cf4c2c'], [0, '#5b5a1c', '#a59a36', '#d8c468']]
+  .map(([t, e, m, l], i) => [false, true].map(v => folhaSolta(31 + i * 7, t, e, m, l, v)));
+/** Uma folha no ar: gira em torno de si, mostra frente e verso e balança. `giro` = tombo, `ang` = direção na tela. */
+export function folhaNoVento(c, x, y, tam, qual, giro, ang) {
+  const k = Math.cos(giro), s = FOLHAS[qual % FOLHAS.length][k < 0 ? 1 : 0], q = tam / LADO_FOLHA, fino = Math.sign(k || 1) * Math.max(.14, Math.abs(k));
+  c.save(); c.translate(x, y); c.rotate(ang); c.transform(q * fino, q * Math.sin(giro) * .22, 0, q, 0, 0); c.drawImage(s, -56, -56); c.restore();
+}
 const pinheiro = n => sprite(460, 520, (c, w, h) => {
   const r = semente(n); tronco(c, [[230, h], [256, 420], [218, 340], [246, 250], [216, 170], [232, 86]], 36, 7, r, '#1a1411', '#93694a');
   for (const [p, l] of [[[[228, 370], [150, 340], [84, 348]], 14], [[[246, 280], [330, 250], [388, 262]], 14], [[[220, 200], [150, 180], [110, 188]], 10], [[[236, 160], [290, 146], [312, 150]], 7]]) tronco(c, p, l, 3, r, '#1a1411', '#93694a');

@@ -595,8 +595,8 @@ export class Jogo {
   }
   _fx(dt) {
     if (this.em3d) this._emitir(dt);
-    if (this.fx.length < 90 && R() < dt * 5) this.fx.push({ tipo: 'folha', x: this.cam.x + (R() - .5) * 14, y: 4 + R() * 2, z: 3 + R() * 12, vx: -.8 - R(), vy: -.7 - R() * .5, vz: 0, t: 0, max: 6, r: .07, cor: '#d94b33' });
-    for (const p of this.fx) { p.t += dt; if (p.g) p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.cresce) p.r += p.cresce * dt * .3; if (p.tipo === 'mariposa') p.vx += Math.sin(p.t * 9 + p.max * 9) * dt * 9; }
+    if (this.fx.length < 90 && R() < dt * 5) this.fx.push({ tipo: 'folha', x: this.cam.x + (R() - .5) * 14, y: 4 + R() * 2, z: 3 + R() * 12, vx: -.8 - R(), vy: -.7 - R() * .5, vz: 0, t: 0, max: 7, r: .06 + R() * .035, cai: true, cor: '#d94b33' });
+    for (const p of this.fx) { p.t += dt; if (p.g) p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.cresce) p.r += p.cresce * dt * .3; if (p.cai && p.y < .04) { p.y = .04; p.vx = p.vy = 0; p.chao ??= p.t; } if (p.tipo === 'mariposa') p.vx += Math.sin(p.t * 9 + p.max * 9) * dt * 9; }
     this.fx = this.fx.filter(p => p.t < p.max && p.z > .4 && p.y > -.3); const max = [420, 170, 90][this.leve || 0]; if (this.fx.length > max) this.fx.splice(0, this.fx.length - max);
   }
 
@@ -802,12 +802,19 @@ export class Jogo {
     if (p.tipo === 'bola2' || (p.tipo === 'lasca' && !this.em3d)) { const c = this.c, s = this.proj(p.x, p.y, p.z), r = Math.min(60, p.r * s.e), f = 1 - p.t / p.max; c.globalAlpha = Math.min(1, f * 2); c.fillStyle = p.cor; c.beginPath(); c.arc(s.x, s.y, r, 0, 7); c.fill(); c.fillStyle = 'rgba(255,215,170,.35)'; c.beginPath(); c.arc(s.x - r * .3, s.y - r * .35, r * .3, 0, 7); c.fill(); c.globalAlpha = 1; return; }
     if (this.em3d && p.tipo !== 'folha' && p.tipo !== 'mariposa') return;
     const c = this.c, s = this.proj(p.x, p.y, p.z), k = 1 - p.t / p.max, r = p.r * s.e; if (s.x < -200 || s.x > this.W + 200) return;
+    if (p.tipo === 'folha') { // cai balançando e girando; no chão, fica deitada
+      p.n ??= Math.floor(R() * 60); const t = p.chao ?? p.t, w = p.cai ? 1.5 + p.n % 7 * .16 : 7, f = p.n * 1.7, vai = Math.sin(t * w + f);
+      c.globalAlpha = Math.min(1, k * 4, p.t * 4);
+      if (p.chao != null) { c.save(); c.translate(s.x + vai * .28 * s.e, s.y); c.scale(1, .34); A.folhaNoVento(c, 0, 0, Math.min(90, r * 4.4), p.n, 0, f); c.restore(); }
+      else A.folhaNoVento(c, s.x + (p.cai ? vai * .28 * s.e : 0), s.y - (p.cai ? Math.abs(vai) * .1 * s.e : 0), Math.min(90, r * 4.4), p.n, t * w * 1.3 + f, f + vai * .9 + (p.cai ? 0 : t * 5));
+      c.globalAlpha = 1; return;
+    }
     c.fillStyle = c.strokeStyle = p.cor;
     if (p.tipo === 'bola') A.borrao(c, s.x, s.y, Math.min(this.H * .3, r * Math.min(1, k * 1.7)), p.cor, p.max);
     else if (p.tipo === 'fumo') { c.globalAlpha = Math.min(.8, k * 1.4); A.borrao(c, s.x, s.y, Math.min(this.H * .3, r * (1.3 - k * .5)), p.cor, p.max); }
     else if (p.tipo === 'anel') { c.globalAlpha = k; c.lineWidth = r * .12 * k + 1; c.beginPath(); c.arc(s.x, s.y, r * (1.1 - k), 0, 7); c.stroke(); }
     else if (p.tipo === 'faisca') { const q = this.proj(p.x - p.vx * .04, p.y - p.vy * .04, p.z); c.lineWidth = Math.max(1.5, r); c.lineCap = 'round'; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(q.x, q.y); c.stroke(); }
-    else { const b = Math.sin(p.t * (p.tipo === 'folha' ? 3 : 22) + p.max * 9) * .8 + 1; c.globalAlpha = Math.min(1, k * 3); for (const l of [-1, 1]) A.forma(c, [[s.x, s.y + r * .5], [s.x + l * r * 1.5 * b, s.y - r], [s.x + l * r * 1.1 * b, s.y + r * .7]], p.cor); }
+    else { const b = Math.sin(p.t * 22 + p.max * 9) * .8 + 1; c.globalAlpha = Math.min(1, k * 3); for (const l of [-1, 1]) A.forma(c, [[s.x, s.y + r * .5], [s.x + l * r * 1.5 * b, s.y - r], [s.x + l * r * 1.1 * b, s.y + r * .7]], p.cor); }
     c.globalAlpha = 1;
   }
   /** Energia que o rival está juntando: avisa qual ataque vem. */
