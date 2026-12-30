@@ -301,7 +301,30 @@ const PAL = {
   rival: { pano: '#2c6a62', som: '#1b423f', capa: '#d9a040', capaS: '#a06d25', masc: '#e6c79c', olho: '#1d1a1c' },
   mestre: { pano: '#2f3338', som: '#1d1f24', capa: '#efe2c2', capaS: '#c9b78e', masc: '#f8ecd0', olho: '#c4361f' },
 };
-const BRANCO = { pano: '#fff', som: '#fff', capa: '#fff', capaS: '#ffe', masc: '#fff', olho: '#fff' };
+/* Clãs dos outros níveis: cada um com as cores dos seus três guerreiros. `pele` = corpo, `ventre` = parte clara. */
+const PAL_CLA = {
+  sapo: {
+    batedor: { pano: '#5a4a34', som: '#382d20', capa: '#4f8a3c', capaS: '#2f5a26', masc: '#e8dfa8', olho: '#f0b429', pele: '#6f9a3e', ventre: '#d9d690' },
+    atirador: { pano: '#3f5a5c', som: '#263a3c', capa: '#c98a2c', capaS: '#8a5a1a', masc: '#f0e2b0', olho: '#f0b429', pele: '#4e8f78', ventre: '#cfe0b8' },
+    bruto: { pano: '#4a3430', som: '#2c1f1d', capa: '#8d8a70', capaS: '#5b5946', masc: '#ddd3a8', olho: '#e8632a', pele: '#8a6d3a', ventre: '#dcc48c' },
+  },
+  macaco: {
+    batedor: { pano: '#a8442a', som: '#6c2718', capa: '#e0a83a', capaS: '#a8741f', masc: '#f3dcae', olho: '#3a2416', pele: '#7a4e2c', ventre: '#e6b48c' },
+    atirador: { pano: '#3f5470', som: '#263548', capa: '#d9cfae', capaS: '#a0967a', masc: '#f3e6c4', olho: '#3a2416', pele: '#a98a5c', ventre: '#e9c4a4' },
+    bruto: { pano: '#3d3a36', som: '#24221f', capa: '#b08a4a', capaS: '#735829', masc: '#e6d6b4', olho: '#7a1f14', pele: '#4a4038', ventre: '#b99a86' },
+  },
+  cobra: {
+    batedor: { pano: '#4b3a62', som: '#2d2340', capa: '#c9b045', capaS: '#8a7526', masc: '#ece0b4', olho: '#e8d02c', pele: '#5f7f4a', ventre: '#e6d9a0' },
+    atirador: { pano: '#6a2f3a', som: '#421b24', capa: '#d9c9a0', capaS: '#a09068', masc: '#f3e6c4', olho: '#ff7a2c', pele: '#a8662f', ventre: '#f0d8a4' },
+    bruto: { pano: '#2e3a40', som: '#1a2328', capa: '#8f9a98', capaS: '#58625f', masc: '#dfe0cc', olho: '#e2402c', pele: '#38505a', ventre: '#c4cfb8' },
+  },
+  lesma: {
+    batedor: { pano: '#5f6f96', som: '#3c4868', capa: '#e6dcef', capaS: '#b3a3c6', masc: '#fbf3ff', olho: '#4a2f6a', pele: '#b9a0cc', ventre: '#efe2f2' },
+    atirador: { pano: '#3f7a78', som: '#26504f', capa: '#f0d7a8', capaS: '#bd9d66', masc: '#fff6e0', olho: '#2a4a4a', pele: '#d9b39a', ventre: '#f7e4d0' },
+    bruto: { pano: '#4a3a4c', som: '#2c212e', capa: '#a7a0b0', capaS: '#6c6576', masc: '#e9e2ee', olho: '#7a1f3a', pele: '#7a6488', ventre: '#cbb8d2' },
+  },
+};
+const BRANCO = { pele: '#fff', ventre: '#fff', pano: '#fff', som: '#fff', capa: '#fff', capaS: '#ffe', masc: '#fff', olho: '#fff' };
 
 /** Ninja do duelo: rosto coberto e chapéu de palha. */
 function chapeu(c, p) {
@@ -326,6 +349,79 @@ function mascara(c, p, tipo) {
   }
   if (tipo === 'mestre') forma(c, [[0, -188], [6, -178], [0, -166], [-6, -178]], p.olho, 3);
 }
+const espelhar = pts => [...pts, ...pts.slice().reverse().map(([x, y]) => [-x, y])];
+/** Bastão de bambu do Clã do Macaco. */
+function bastao(c, x, y, ang, tam) {
+  c.save(); c.translate(x, y); c.rotate(ang); c.scale(tam, tam); membro(c, [[0, 62], [0, -84]], 9, '#b9963f', 5);
+  for (const k of [40, 8, -28, -60]) { c.strokeStyle = 'rgba(60,38,14,.8)'; c.lineWidth = 3; c.beginPath(); c.moveTo(-5, k); c.quadraticCurveTo(0, k + 3, 5, k); c.stroke(); } folha(c, -2, 54, 112, -Math.PI / 2, 1.4, 'rgba(255,240,180,.7)'); c.restore();
+}
+function cabecaSapo(c, p, bal) {
+  for (const l of [-1, 1]) { tecido(c, [[l * 8, -186], [l * 12, -214], [l * 28, -223], [l * 44, -212], [l * 44, -188]], p.pele, 5); }
+  pintar(c, curvar(espelhar([[0, -204], [26, -202], [50, -186], [57, -166], [44, -146], [20, -137], [0, -135]])), p.pele, 6);
+  pintar(c, curvar(espelhar([[0, -163], [30, -165], [50, -163], [40, -147], [18, -139], [0, -138]])), p.ventre, 0, .5);
+  for (const l of [-1, 1]) { // olhos no alto, de pupila deitada
+    circ(c, l * 28, -205, 13, NANQUIM); circ(c, l * 28, -205, 10.6, p.olho); c.fillStyle = NANQUIM; c.beginPath(); c.ellipse(l * 28, -205, 7.6, 3.4, 0, 0, TAU); c.fill(); circ(c, l * 28 + 3.5, -209, 2.2, '#fffbe0');
+    tecido(c, [[l * 13, -214], [l * 28, -222], [l * 43, -211], [l * 40, -206], [l * 28, -212], [l * 15, -207]], p.pele, 3);
+    circ(c, l * 6, -180, 1.9, NANQUIM); for (const [x, y, r] of [[42, -180, 3.6], [34, -188, 2.4], [48, -170, 2.6], [16, -195, 2.6]]) { circ(c, l * x, y, r + 1, 'rgba(30,30,12,.4)'); circ(c, l * x + .8, y - .8, r * .8, p.ventre); }
+  }
+  c.strokeStyle = NANQUIM; c.lineWidth = 4; c.beginPath(); c.moveTo(-52, -168); c.quadraticCurveTo(-26, -158 + bal, 0, -161); c.quadraticCurveTo(26, -158 + bal, 52, -168); c.stroke();
+}
+function cabecaMacaco(c, p, tipo) {
+  for (const l of [-1, 1]) { tecido(c, [[l * 30, -186], [l * 48, -194], [l * 54, -178], [l * 45, -163], [l * 30, -165]], p.pele, 4.5); tecido(c, [[l * 35, -183], [l * 46, -187], [l * 48, -177], [l * 42, -169]], p.ventre); }
+  const pelo = []; for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, q = i % 2 ? 1 : 1.13 + acaso(i * 3) * .1; pelo.push([Math.sin(a) * 38 * q, -176 - Math.cos(a) * 37 * q]); } pintar(c, pelo, p.pele, 5);
+  for (let i = -3; i <= 3; i++) folha(c, i * 4, -206, 24 - Math.abs(i) * 2, -Math.PI / 2 + i * .22, 4, NANQUIM), folha(c, i * 4, -205, 20 - Math.abs(i) * 2, -Math.PI / 2 + i * .22, 2.6, p.pele);
+  pintar(c, curvar(espelhar([[0, -188], [10, -196], [25, -193], [29, -178], [21, -166], [25, -152], [14, -142], [0, -140]])), p.ventre, 3.5, .5);
+  for (const l of [-1, 1]) {
+    c.fillStyle = '#fff6de'; c.beginPath(); c.ellipse(l * 13, -178, 7.6, 5.6, 0, 0, TAU); c.fill(); circ(c, l * 12, -177, 4.2, p.olho); circ(c, l * 12 + 1.4, -179, 1.3, '#fff');
+    folha(c, l * 3, -183, 24, l > 0 ? -.32 : Math.PI + .32, 4.2, NANQUIM, l * -2); circ(c, l * 3.4, -164, 1.9, NANQUIM);
+    folha(c, l * 24, -160, 18, l > 0 ? .5 : Math.PI - .5, 3, p.pele); folha(c, l * 22, -153, 16, l > 0 ? .8 : Math.PI - .8, 3, p.pele);
+  }
+  c.strokeStyle = NANQUIM; c.lineWidth = 3; c.beginPath(); c.moveTo(-15, -153); c.quadraticCurveTo(0, -146, 15, -155); c.stroke(); for (const l of [-1, 1]) forma(c, [[l * 7, -151], [l * 11, -151.5], [l * 9, -145]], '#fff8e6');
+  tecido(c, [[-37, -194], [0, -203], [37, -194], [36, -187], [0, -195], [-36, -187]], p.capa, 3.5); if (tipo === 'atirador') tecido(c, [[34, -192], [58, -204], [54, -190], [38, -187]], p.capa, 3);
+}
+function cabecaCobra(c, p, bal) {
+  pintar(c, curvar(espelhar([[0, -222], [22, -221], [46, -207], [60, -182], [50, -156], [28, -138], [12, -132], [0, -131]])), p.pele, 6);
+  pintar(c, curvar(espelhar([[0, -206], [18, -204], [36, -190], [43, -176], [34, -157], [18, -142], [0, -138]])), p.ventre, 0, .5);
+  for (let i = 0; i < 6; i++) { c.strokeStyle = 'rgba(60,46,20,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-38 + Math.abs(i - 2.4) * 6, -190 + i * 9); c.quadraticCurveTo(0, -180 + i * 9, 38 - Math.abs(i - 2.4) * 6, -190 + i * 9); c.stroke(); }
+  for (const l of [-1, 1]) { circ(c, l * 45, -184, 7, NANQUIM); circ(c, l * 45, -184, 4.6, p.olho); circ(c, l * 45, -184, 1.8, NANQUIM); for (let i = 0; i < 4; i++) circ(c, l * (28 + i * 6), -211 + i * 4, 2, 'rgba(20,24,14,.45)'); }
+  c.strokeStyle = '#c4263a'; c.lineWidth = 3.2; c.beginPath(); c.moveTo(0, -152); c.quadraticCurveTo(bal * 3, -140, 1, -130); c.moveTo(1, -130); c.lineTo(-7, -121); c.moveTo(1, -130); c.lineTo(9, -122); c.stroke();
+  pintar(c, curvar(espelhar([[0, -204], [15, -202], [27, -188], [25, -172], [15, -156], [0, -151]])), p.pele, 5);
+  for (const l of [-1, 1]) {
+    forma(c, [[l * 6, -178], [l * 24, -189], [l * 23, -175], [l * 11, -171]], NANQUIM); c.fillStyle = p.olho; c.beginPath(); c.ellipse(l * 16.5, -178.5, 5.6, 5, 0, 0, TAU); c.fill(); c.fillStyle = NANQUIM; c.beginPath(); c.ellipse(l * 16.5, -178.5, 1.5, 4.6, 0, 0, TAU); c.fill();
+    circ(c, l * 4, -163, 1.5, NANQUIM); forma(c, [[l * 6, -156], [l * 11, -158], [l * 8, -143]], '#fffbe8', 1.5);
+    for (let i = 0; i < 3; i++) folha(c, l * (4 + i * 5), -197 + i * 3, 10, Math.PI / 2, 2.4, 'rgba(20,24,14,.4)');
+  }
+}
+function cabecaLesma(c, p, bal) {
+  for (const l of [-1, 1]) { // antenas com olhos na ponta
+    const x = l * (30 + bal * 2), y = -240 + l * bal * 3; membro(c, [[l * 13, -194], [l * 20, -216], [x, y]], 9, p.pele, 5); circ(c, x, y - 2, 11.5, NANQUIM); circ(c, x, y - 2, 9.2, '#fffaf0'); circ(c, x, y - 1, 5.4, p.olho); circ(c, x + 2, y - 4, 1.9, '#fff');
+    membro(c, [[l * 15, -158], [l * 30, -150 + bal]], 6, p.pele, 4);
+  }
+  pintar(c, curvar(espelhar([[0, -207], [20, -204], [34, -188], [36, -166], [27, -148], [0, -138]])), p.pele, 6);
+  pintar(c, curvar(espelhar([[0, -172], [17, -171], [25, -161], [18, -147], [0, -142]])), p.ventre, 0, .5);
+  for (const [x, y, r] of [[-20, -190, 4], [-9, -199, 2.8], [14, -193, 3.6], [25, -180, 2.6], [-28, -176, 2.8], [3, -186, 2.4]]) circ(c, x, y, r, 'rgba(60,34,80,.35)');
+  c.strokeStyle = NANQUIM; c.lineWidth = 3.4; c.beginPath(); c.moveTo(-12, -157); c.quadraticCurveTo(0, -151 + bal, 12, -157); c.stroke(); folha(c, 8, -201, 26, .85, 4, 'rgba(255,255,255,.7)', -3);
+}
+/** Da cintura para baixo da cobra: cauda que serpenteia e termina enrolada no chão. */
+function caudaCobra(c, p, f) {
+  const n = 22, eixo = Array.from({ length: n + 1 }, (_, i) => { const k = i / n; return [Math.sin(k * 5.4 + f) * 30 * k + Math.pow(Math.max(0, k - .5) * 2, 1.5) * 98, -92 + Math.sin(Math.min(1, k * 1.35) * Math.PI / 2) * 80 - Math.pow(Math.max(0, k - .8) * 5, 2) * 13]; }), larg = k => 27 * Math.pow(1 - k * .985, .72);
+  const e = [], d = []; eixo.forEach((q, i) => { const w = larg(i / n), a = eixo[Math.max(0, i - 1)], z = eixo[Math.min(n, i + 1)], h = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1, nx = -(z[1] - a[1]) / h, ny = (z[0] - a[0]) / h; e.push([q[0] + nx * w, q[1] + ny * w]); d.unshift([q[0] - nx * w, q[1] - ny * w]); });
+  pintar(c, [...e, ...d], p.pele, 6);
+  for (let i = 0; i < n - 9; i++) { const q = eixo[i], w = larg(i / n) * .62; c.fillStyle = p.ventre; c.beginPath(); c.ellipse(q[0], q[1] + 3, w, 3.6, 0, 0, TAU); c.fill(); }
+}
+/** Pé largo da lesma: saia mole que ondula ao deslizar. */
+function peLesma(c, p, f) {
+  const pts = [[-26, -96], [0, -100], [26, -96], [40, -58], [60, -26]]; for (let i = 0; i <= 12; i++) pts.push([66 - i * 11, -7 + Math.sin(i * 1.5 + f * 2) * 5]); pts.push([-60, -26], [-40, -58]);
+  pintar(c, curvar(pts), p.pele, 6); for (const [x, y, r] of [[-30, -44, 5], [22, -54, 4], [-8, -30, 4.4], [40, -28, 5], [-46, -22, 3.6], [6, -66, 3]]) circ(c, x, y, r, 'rgba(60,34,80,.3)');
+  for (let i = 0; i < 9; i++) folha(c, -52 + i * 13, -8, 20 + (i % 3) * 6, -Math.PI / 2 + (4 - i) * .1, 1.8, 'rgba(40,22,54,.4)'); folha(c, 20, -84, 58, 1.0, 5, 'rgba(255,255,255,.55)', -4);
+}
+/** Pernas dobradas e abertas do sapo. */
+function pernasSapo(c, p, s, corre) {
+  for (const l of [-1, 1]) { const k = Math.max(0, s * l) * corre * 18;
+    tecido(c, [[l * 6, -88], [l * 34, -92], [l * 66, -62 - k], [l * 60, -40 - k], [l * 34, -30 - k], [l * 14, -46]], p.som, 5); tecido(c, [[l * 58, -58 - k], [l * 66, -44 - k], [l * 48, -14 - k * .5], [l * 36, -18 - k * .5]], p.pele, 4.5);
+    tecido(c, [[l * 34, -20 - k * .5], [l * 50, -20 - k * .5], [l * 78, -6], [l * 72, 1], [l * 60, -4], [l * 56, 3], [l * 44, -2], [l * 36, 2], [l * 28, -6]], p.pele, 4.5); }
+}
+const CORPO = { sapo: [1.1, .9], macaco: [.94, .96], cobra: [.96, 1.02], lesma: [1, .94] };
 function lamina(c, x, y, ang, tam = 1) {
   c.save(); c.translate(x, y); c.rotate(ang); c.scale(tam, tam);
   membro(c, [[0, 10], [0, -8]], 7, '#8c2f28', 5);
@@ -333,9 +429,9 @@ function lamina(c, x, y, ang, tam = 1) {
   forma(c, [[1, -14], [7, -13], [20, -66]], '#9db6b6'); c.restore();
 }
 /** Manga larga: ombro, cotovelo e punho, alargando até a mão. */
-function manga(c, l, a, b, m, cor, som) {
+function manga(c, l, a, b, m, cor, som, pele = '#c9a27c') {
   const nor = (p, q, w) => { const h = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / h * w, (q[0] - p[0]) / h * w]; }, n1 = nor(a, b, 11), n2 = nor(a, m, 15), n3 = nor(b, m, 17), mais = (p, n, s) => [p[0] + n[0] * s, p[1] + n[1] * s];
-  circ(c, m[0], m[1], 8.5, NANQUIM); circ(c, m[0] - 1, m[1] - 1.5, 6, '#c9a27c');
+  circ(c, m[0], m[1], 8.5, NANQUIM); circ(c, m[0] - 1, m[1] - 1.5, 6, pele);
   const f = [b[0] + (m[0] - b[0]) * .82, b[1] + (m[1] - b[1]) * .82];
   tecido(c, [mais(a, n1, 1), mais(b, n2, 1), mais(f, n3, 1.15), mais(f, n3, -1.15), mais(b, n2, -1), mais(a, n1, -1)], cor, 5);
   tecido(c, [b, mais(f, n3, .9), mais(f, n3, -.9), mais(b, n2, -.7)], som); folha(c, a[0], a[1] + 4, Math.hypot(b[0] - a[0], b[1] - a[1]) * .9, Math.atan2(b[1] - a[1], b[0] - a[0]), 1.6, 'rgba(20,16,18,.6)', l * 3);
@@ -346,8 +442,8 @@ export function desenharInimigo(c, e, t) {
   try { pintarInimigo(c, e, t); } finally { pincel = null; }
 }
 function pintarInimigo(c, e, t) {
-  const p = e.flash > 0 ? BRANCO : PAL[e.tipo], s = Math.sin(e.fase), corre = e.estado === 'correr' ? 1 : .12, bal = Math.sin(t * 5 + e.id), tinta = 'rgba(20,16,18,.62)';
-  c.lineCap = c.lineJoin = 'round'; c.save(); if (e.tipo === 'bruto') c.scale(1.26, 1);
+  const cla = PAL_CLA[e.cla] ? e.cla : null, p = e.flash > 0 ? BRANCO : (cla ? PAL_CLA[cla] : PAL)[e.tipo], arma = cla === 'macaco' ? bastao : lamina, s = Math.sin(e.fase), corre = e.estado === 'correr' ? 1 : .12, bal = Math.sin(t * 5 + e.id), tinta = 'rgba(20,16,18,.62)';
+  c.lineCap = c.lineJoin = 'round'; c.save(); if (e.tipo === 'bruto') c.scale(1.26, 1); if (cla) c.scale(...CORPO[cla]);
   if (e.tipo === 'mestre') for (const l of [-1, 1]) { // manto em forma de asas
     const b = Math.sin(t * 3) * 14;
     tecido(c, [[l * 8, -156], [l * 60, -206 - b], [l * 128, -222 - b], [l * 142, -168 - b], [l * 112, -116], [l * 138, -66 + b], [l * 110, -6 + b], [l * 66, -28], [l * 14, -20]], p.capa, 7);
@@ -355,9 +451,11 @@ function pintarInimigo(c, e, t) {
     for (let i = 0; i < 7; i++) folha(c, l * 20, -128 + i * 5, 100 - Math.abs(i - 3) * 7, (l > 0 ? 0 : Math.PI) + l * (-.75 + i * .27), 1.7, tinta, l * 6); // nervuras
     for (const [x, y, r] of [[92, -166 - b * .6, 20], [92, -66 + b * .5, 13]]) { circ(c, l * x, y, r, NANQUIM); circ(c, l * x - 1, y - 1, r * .74, p.olho); circ(c, l * x - 2, y - 2, r * .3, '#f8e6b8'); }
   }
-  c.translate(0, -Math.abs(Math.cos(e.fase)) * 7 * corre);
+  c.translate(0, -Math.abs(Math.cos(e.fase)) * (cla === 'cobra' || cla === 'lesma' ? 2 : 7) * corre);
+  if (cla === 'macaco') { const w = bal * 7; membro(c, [...cubica([14, -84], [70, -60], [98 + w, -92], [92 + w, -132], 10), ...cubica([92 + w, -132], [88 + w, -160], [58 + w, -156], [66 + w, -134], 8)], 11, p.pele, 5); }
+  if (cla === 'cobra') caudaCobra(c, p, e.fase); else if (cla === 'lesma') peLesma(c, p, e.fase); else if (cla === 'sapo') pernasSapo(c, p, s, corre);
   for (let q = 0; q < 2; q++) { const w = bal * 9 + q * 14, f = [[-12, -150], [-40, -146 + q * 8], [-66 - w, -122 + q * 16 - bal * 6], [-96 - w * 1.3, -96 + q * 24 + bal * 9], [-70 - w, -104 + q * 20], [-36, -126 + q * 8]]; tecido(c, f, q ? p.capa : p.capaS, 4.5); } // cachecol ao vento
-  for (const l of [-1, 1]) { // calças largas
+  if (!cla || cla === 'macaco') for (const l of [-1, 1]) { // calças largas
     const k = Math.max(0, s * l) * corre, y0 = Math.abs(Math.cos(e.fase)) * 7 * corre, h = -k * 40 + y0;
     membro(c, [[l * 19, -14 + h], [l * 23, -3 + h]], 12, '#2a2425', 3);
     tecido(c, [[l * 1, -94], [l * 26, -96], [l * (36 + k * 8), -56 - k * 22], [l * 39, -14 + h], [l * 22, -9 + h], [l * 4, -15 + h], [l * 3, -52 - k * 12]], p.som, 5);
@@ -368,17 +466,18 @@ function pintarInimigo(c, e, t) {
   for (const [x, l, a, w] of [[-22, 44, 1.0, 3.4], [20, 34, 2.2, 3.4]]) folha(c, x, -146, l, a, w, p.masc); // gola cruzada
   for (const [x, l, a] of [[-24, 34, 1.7], [-10, 26, 1.5], [18, 32, 1.45], [28, 22, 1.75]]) folha(c, x, -98, l, a, 1.6, tinta, 3);
   tecido(c, [[-32, -106], [0, -101], [32, -106], [33, -90], [0, -86], [-33, -90]], p.capa, 4.5); tecido(c, [[-30, -90], [-14, -90], [-18, -52 + bal * 2], [-29, -46 + bal * 3]], p.capaS, 3.5);
-  const br = (l, cot, mao) => manga(c, l, [l * 31, -142], cot, mao, p.pano, p.som);
-  if (e.estado === 'preparar') { br(-1, [-60, -118], [-40, -92]); lamina(c, 38, -208, -.5, 1.15); br(1, [64, -164], [38, -204]); }
-  else if (e.estado === 'golpe') { br(-1, [-62, -130], [-70, -98]); br(1, [44, -104], [-6, -86]); lamina(c, -6, -86, -2.3, 1.7); }
-  else { br(-1, [-60, -114 - s * 12 * corre], [-46, -84 + s * 14 * corre]); lamina(c, 50, -84 - s * 14 * corre, .55); br(1, [62, -116 + s * 12 * corre], [50, -84 - s * 14 * corre]); }
+  const br = (l, cot, mao) => manga(c, l, [l * 31, -142], cot, mao, p.pano, p.som, p.pele);
+  if (e.estado === 'preparar') { br(-1, [-60, -118], [-40, -92]); arma(c, 38, -208, -.5, 1.15); br(1, [64, -164], [38, -204]); }
+  else if (e.estado === 'golpe') { br(-1, [-62, -130], [-70, -98]); br(1, [44, -104], [-6, -86]); arma(c, -6, -86, -2.3, 1.7); }
+  else { br(-1, [-60, -114 - s * 12 * corre], [-46, -84 + s * 14 * corre]); arma(c, 50, -84 - s * 14 * corre, .55); br(1, [62, -116 + s * 12 * corre], [50, -84 - s * 14 * corre]); }
   if (e.tipo === 'bruto') { // placas amarradas
     for (const l of [-1, 1]) for (let q = 0; q < 3; q++) tecido(c, [[l * 18, -160 + q * 12], [l * 48, -156 + q * 13], [l * (56 + q * 2), -140 + q * 13], [l * 24, -144 + q * 12]], q % 2 ? p.capaS : p.capa, 4.5);
     forma(c, [[-23, -142], [23, -142], [18, -106], [-18, -106]], p.capa, 5); for (let q = 0; q < 3; q++) folha(c, -20 + q, -132 + q * 9, 40 - q * 2, .02, 1.6, tinta);
   }
-  tecido(c, [[-27, -148], [-34, -178], [-18, -204], [0, -208], [18, -204], [34, -178], [27, -148], [0, -140]], p.som, 5); // capuz
+  if (!cla) tecido(c, [[-27, -148], [-34, -178], [-18, -204], [0, -208], [18, -204], [34, -178], [27, -148], [0, -140]], p.som, 5); // capuz
   tecido(c, [[-38, -152], [0, -161], [38, -152], [32, -136], [8, -124], [-12, -128], [-32, -136]], p.capa, 5); tecido(c, [[-30, -143], [0, -138], [32, -144], [26, -134], [6, -126], [-16, -131]], p.capaS);
-  e.tipo === 'rival' ? chapeu(c, p) : mascara(c, p, e.tipo); c.restore();
+  if (cla === 'sapo') cabecaSapo(c, p, bal); else if (cla === 'macaco') cabecaMacaco(c, p, e.tipo); else if (cla === 'cobra') cabecaCobra(c, p, bal); else if (cla === 'lesma') cabecaLesma(c, p, bal);
+  else e.tipo === 'rival' ? chapeu(c, p) : mascara(c, p, e.tipo); c.restore();
   if (!pincel.branco) for (let i = 0; i < 9; i++) { // respingos e riscos soltos do pincel
     const a = acaso(e.id * 9 + i), l = i % 2 ? 1 : -1, x = l * (34 + a * 34), y = -12 - acaso(e.id * 5 + i * 3) * 150;
     if (i < 6) circ(c, x, y, .8 + a * 2.1, 'rgba(29,26,28,.8)'); else folha(c, x, y, 14 + a * 14, Math.PI / 2 + l * .3, 1.3, 'rgba(29,26,28,.6)', 3);
@@ -386,10 +485,10 @@ function pintarInimigo(c, e, t) {
 }
 /* Poses pintadas uma única vez e guardadas: na luta, mostrar um inimigo custa só uma imagem. */
 const POSES_CLA = { correr: 8, parado: 4, preparar: 2, golpe: 1 }, quadros = new Map(); let ESCALA = 1.5, claro = null;
-function quadroPintado(tipo, pose, k) {
-  const ch = tipo + pose + k; let q = quadros.get(ch); if (q) return q;
+function quadroPintado(tipo, cla, pose, k) {
+  const ch = `${tipo}|${cla || ''}|${pose}${k}`; let q = quadros.get(ch); if (q) return q;
   const f = k / POSES_CLA[pose] * TAU, seed = { batedor: 1, atirador: 2, bruto: 3, mestre: 4, rival: 5 }[tipo];
-  q = sprite(440 * ESCALA, 370 * ESCALA, c => { c.setTransform(ESCALA, 0, 0, ESCALA, 220 * ESCALA, 340 * ESCALA); desenharInimigo(c, { tipo, id: seed, fase: f, estado: pose, flash: 0 }, f / 5); });
+  q = sprite(440 * ESCALA, 370 * ESCALA, c => { c.setTransform(ESCALA, 0, 0, ESCALA, 220 * ESCALA, 340 * ESCALA); desenharInimigo(c, { tipo, cla, id: seed, fase: f, estado: pose, flash: 0 }, f / 5); });
   iluminar(q); quadros.set(ch, q); return q;
 }
 /** Dá volume a um personagem já pintado: a silhueta vira relevo, com luz do poente na direita e sombra embaixo. */
@@ -412,14 +511,17 @@ function clarear(q) {
 /** Desenha o inimigo com os pés na origem, a partir das poses prontas. */
 export function mostrarInimigo(c, e, t) {
   const pose = POSES_CLA[e.estado] ? e.estado : 'parado', n = POSES_CLA[pose], volta = pose === 'correr' ? e.fase / TAU : t * (pose === 'preparar' ? 3 : 1.1) + e.id * .37;
-  const q = quadroPintado(e.tipo, pose, Math.floor((volta - Math.floor(volta)) * n) % n); c.drawImage(e.flash > 0 ? clarear(q) : q, -220, -340, 440, 370);
+  const q = quadroPintado(e.tipo, e.cla, pose, Math.floor((volta - Math.floor(volta)) * n) % n); c.drawImage(e.flash > 0 ? clarear(q) : q, -220, -340, 440, 370);
 }
-/** Pinta as poses aos poucos enquanto o menu está aberto. */
-export function prepararCla(escala = 1.5) {
-  ESCALA = escala;
-  const fila = []; for (const tipo of ['batedor', 'atirador', 'bruto', 'mestre', 'rival']) for (const pose in POSES_CLA) for (let k = 0; k < POSES_CLA[pose]; k++) fila.push([tipo, pose, k]);
-  const passo = () => { const q = fila.shift(); if (!q) return; quadroPintado(...q); setTimeout(passo, 25); }; setTimeout(passo, 300);
+let vezCla = 0;
+export function escalaCla(v) { ESCALA = v; }
+/** Pinta aos poucos as poses de quem vem a seguir ([tipo, clã]) e solta as dos outros: só um nível fica na memória. */
+export function prepararCla(quem, espera = 0) {
+  const vez = ++vezCla, usa = new Set(quem.map(([t, c]) => `${t}|${c || ''}`)); for (const ch of quadros.keys()) if (!usa.has(ch.slice(0, ch.lastIndexOf('|')))) quadros.delete(ch);
+  const fila = []; for (const [tipo, cla] of quem) for (const pose in POSES_CLA) for (let k = 0; k < POSES_CLA[pose]; k++) fila.push([tipo, cla, pose, k]);
+  const passo = () => { if (vez !== vezCla) return; const q = fila.shift(); if (!q) return; quadroPintado(...q); setTimeout(passo, 12); }; setTimeout(passo, espera);
 }
+export const posesProntas = () => quadros.size;
 let bonecoPronto = {};
 export function desenharBoneco(c, e) {
   const f = e.flash > 0 ? 1 : 0; bonecoPronto[f] ||= sprite(270, 330, g => { g.setTransform(1.5, 0, 0, 1.5, 135, 315); pincelarBoneco(g, { id: 7, flash: f }); }); if (!f && !bonecoPronto.luz) { bonecoPronto.luz = 1; const v = ESCALA; ESCALA = 1.5; iluminar(bonecoPronto[0]); ESCALA = v; }

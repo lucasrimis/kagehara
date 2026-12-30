@@ -32,12 +32,18 @@ export const TECNICAS = {
 };
 /** Golpes corpo a corpo: só acertam quem está perto. */
 export const DE_PERTO = ['espiral', 'punho', 'granito'];
+const COR_CLA = { sapo: '#5f8a34', macaco: '#d94b33', cobra: '#6b4f8c', lesma: '#cdb8dc' };
 const TIPOS = {
   batedor: { vida: 2, vel: 6.2, alt: 1.85, dano: 10, pontos: 100 }, atirador: { vida: 2, vel: 5, alt: 1.85, dano: 9, pontos: 150 },
   bruto: { vida: 9, vel: 3.4, alt: 2.35, dano: 20, pontos: 300 }, mestre: { vida: 55, vel: 4.5, alt: 3, dano: 18, pontos: 2000 },
   rival: { vida: 100, vel: 0, alt: 1.85, dano: 0, pontos: 0 },
   boneco: { vida: 6, vel: 0, alt: 1.8, dano: 0, pontos: 0 },
 };
+/** Cada nível traz um clã, e cada clã luta do seu jeito (ver _jeito). */
+export const CLAS = { sapo: ['Clã do Sapo', '蛙'], macaco: ['Clã do Macaco', '猿'], cobra: ['Clã da Cobra', '蛇'], lesma: ['Clã da Lesma', '蛞'], mariposa: ['Clã Mariposa', '蛾'] };
+const NIVEIS = ['sapo', 'macaco', 'cobra', 'lesma', 'mariposa'];
+/** Quem precisa estar pintado em cada nível. */
+export const elenco = n => { const cla = NIVEIS[n - 1]; return [...new Set([...ONDAS[n - 1], ...(cla === 'mariposa' ? ['batedor', 'atirador'] : [])])].map(q => [q, cla]); };
 const ONDAS = [
   ['batedor', 'batedor', 'batedor', 'batedor'],
   ['batedor', 'atirador', 'batedor', 'batedor', 'atirador', 'batedor'],
@@ -85,19 +91,21 @@ export class Jogo {
   temPoder(id) { return this.livre || ELEMENTO[id] === this.natureza; }
   zerar() {
     this.ef?.zerar(); this.dicaT = 0;
-    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [],
+    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [], cla: null, veneno: 0, venenoT: 0, preparou: 0,
       novos: [], lentoT: 0, arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, vaga: null, vagaRival: null, lama: null, lamaT: 0, giro: null, dragao: null, trovao: null, brota: null, bolha: null, veu: null, cinzas: null, presoT: 0, soltoT: 0, arcos: [], raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
   }
   comecar(modo) {
     this.zerar(); this.modo = modo; this.som.tensao = 1;
-    if (modo === 'treino') { this.livre = true; this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda();
+    if (modo === 'treino') { this.livre = true; this.ki = 100; for (const [x, z] of [[-1.7, 9], [0, 12], [1.9, 8]]) this.criar('boneco', x, z); } else if (modo === 'combate') this.proximaOnda(); else if (modo === 'duelo') A.prepararCla([['rival']]);
   }
   proximaOnda() {
-    this.onda++; this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = this.onda >= 3 ? 2 : 1; this.som.tocar('onda');
-    this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : t('Onda {0}', this.onda), this.onda === ONDAS.length ? '蛾' : '戦', '#b23b2a');
+    this.onda++; this.cla = NIVEIS[this.onda - 1]; this.preparar(this.onda); this.fila = [...ONDAS[this.onda - 1]]; this.proxSpawn = 1.8; this.espera = 0; this.som.tensao = this.onda >= 3 ? 2 : 1; this.som.tocar('onda');
+    this.anunciar(this.onda === ONDAS.length ? 'Mestre Mariposa' : CLAS[this.cla][0], CLAS[this.cla][1], '#b23b2a');
   }
+  preparar(n) { if (this.preparou === n) return; this.preparou = n; A.prepararCla(elenco(n)); }
   criar(tipo, x = (R() - .5) * 5, z = 36) {
     const T = TIPOS[tipo], e = { ...T, tipo, x, z, y: 0, max: T.vida, id: this.id++, fase: R() * 6, estado: tipo === 'boneco' ? 'parado' : 'correr', t: 0, flash: 0, nat: tipo === 'boneco' || tipo === 'rival' ? null : Object.keys(NATUREZAS)[Math.floor(R() * 5)], faixaX: (R() - .5) * 2.2, zig: R() * 6, alvoZ: tipo === 'atirador' ? 11 + R() * 5 : tipo === 'mestre' ? 13 : 2.7, golpes: 0 };
+    if (this.cla && tipo !== 'boneco' && tipo !== 'rival') { e.cla = this.cla; if (e.cla === 'lesma') e.vida = e.max = Math.ceil(e.vida * 1.5); }
     this.inimigos.push(e); return e;
   }
   /* ----- projeção ----- */
@@ -376,7 +384,7 @@ export class Jogo {
     this.pontos += Math.round(10 * d) * Math.min(5, 1 + Math.floor(this.combo / 5)); this.faiscas(e, tec ? '#ffc247' : '#f6ead0', 6);
     if (e.vida <= 0) {
       this.inimigos = this.inimigos.filter(x => x !== e); this.pontos += e.pontos; this.ki = Math.min(100, this.ki + 8); this.congela = .05; this.tremor = Math.max(this.tremor, .25);
-      for (let i = 0; i < 22; i++) this.fx.push({ tipo: i < 9 ? 'fumo' : 'mariposa', x: e.x + (R() - .5), y: e.alt * R(), z: e.z + (R() - .5) * .4, vx: (R() - .5) * 4, vy: 1 + R() * 3, vz: (R() - .5) * 2, t: 0, max: .6 + R() * .9, r: i < 9 ? .25 + R() * .45 : .09 + R() * .07, cor: i < 9 ? A.NANQUIM : i % 2 ? '#7a2016' : A.CARMIM }); // desfaz-se em tinta
+      for (let i = 0; i < 22; i++) this.fx.push({ tipo: i < 9 ? 'fumo' : { macaco: 'folha', sapo: 'bola2', cobra: 'bola2', lesma: 'bola2' }[e.cla] || 'mariposa', x: e.x + (R() - .5), y: e.alt * R(), z: e.z + (R() - .5) * .4, vx: (R() - .5) * 4, vy: 1 + R() * 3, vz: (R() - .5) * 2, t: 0, max: .6 + R() * .9, r: i < 9 ? .25 + R() * .45 : .09 + R() * .07, cor: i < 9 ? A.NANQUIM : e.cla && COR_CLA[e.cla] || (i % 2 ? '#7a2016' : A.CARMIM) }); // desfaz-se em tinta
       if (e.pontos) this.texto(`+${e.pontos}`, p.x, p.y, '#ffc75c');
       if (e.tipo === 'boneco' && !e.perto) this.depois(1.6, () => this.modo === 'treino' && this.criar('boneco', lim(e.x, -2, 2), e.casa ?? e.z));
       if (e.tipo === 'mestre') { this.congela = .25; this.clarao = .6; for (const o of [...this.inimigos]) this.ferir(o, 99, true); }
@@ -478,7 +486,7 @@ export class Jogo {
     if (this.muro) { this.muro.sobe = Math.min(1, this.muro.sobe + dt * 5); if ((this.muro.t -= dt) <= 0) this.muro = null; }
     if (this.veu) { this.veu.sobe = Math.min(1, this.veu.sobe + dt * 4); if ((this.veu.t -= dt) <= 0) this.veu = null; }
     if (this.raios && (this.raios.t -= dt) <= 0) this.raios = null;
-    this._onda(dt); this._vaga(dt); this._giro(dt); this._dragao(dt); this._trovao(dt); this._brota(dt); this._bolha(dt); this._cinzas(dt); this._lama(dt); this._cortes(dt); this._impacto(dt); this._sopro(dt); this.lentoT = Math.max(0, this.lentoT - dt); passo(this, dt); for (const e of [...this.inimigos]) if (this.ativo()) this._inimigo(e, dt);
+    this._veneno(dt); this._onda(dt); this._vaga(dt); this._giro(dt); this._dragao(dt); this._trovao(dt); this._brota(dt); this._bolha(dt); this._cinzas(dt); this._lama(dt); this._cortes(dt); this._impacto(dt); this._sopro(dt); this.lentoT = Math.max(0, this.lentoT - dt); passo(this, dt); for (const e of [...this.inimigos]) if (this.ativo()) this._inimigo(e, dt);
     this._tiros(dt); this.duelo?.atualizar(dt);
     if (this.modo === 'treino') {
       if (Math.abs(this.cam.x) > .6) this.feitos.add('esquiva');
@@ -486,6 +494,7 @@ export class Jogo {
       const p = TREINO[this.passo]; if (p && this.feitos.has(p[0])) { this.passo++; this.feitos.clear(); if (this.carga && TREINO[this.passo]?.[0] !== 'soltar') this.carga = null; this.som.tocar('selo'); }
     } else if (this.modo === 'combate') {
       if (this.fila.length && (this.proxSpawn -= dt) <= 0 && this.inimigos.length < 6) { this.criar(this.fila.shift()); this.proxSpawn = Math.max(1.1, 2.7 - this.onda * .3); }
+      if (!this.fila.length && !this.inimigos.length && this.onda < ONDAS.length) this.preparar(this.onda + 1); // o próximo clã é pintado no intervalo
       if (!this.fila.length && !this.inimigos.length && (this.espera += dt) > 2) { if (this.onda >= ONDAS.length) this.acabar(true); else { this.vida = Math.min(100, this.vida + 25); this.proximaOnda(); } }
     }
   }
@@ -521,6 +530,19 @@ export class Jogo {
     const m = this.mira, alvo = this.alvoEm(m.x, m.y) || this.alvoPerto(m) || [...this.inimigos].sort((x, y) => x.z - y.z)[0] || null;
     this.atirar({ tipo: 'fogo', dano: 8, vida: 2.4 }, lim(m.x, this.W * .12, this.W * .88), lim(m.y, this.H * .3, this.H * .7), alvo, 0, 15);
   }
+  /** Como cada clã avança: o sapo salta, o macaco costura de lado, a cobra serpenteia e dá o bote, a lesma desliza devagar. */
+  _jeito(e, dt) {
+    if (e.cla === 'sapo') {
+      if (e.lama) return { vel: 1, zig: 2, larg: 1.2 };
+      const T = e.tipo === 'bruto' ? 1.1 : .85; e.salto = ((e.salto ?? e.zig) + dt / T) % 1; const k = e.salto / .62;
+      if (k < 1) { e.y = Math.sin(k * Math.PI) * (e.tipo === 'bruto' ? .8 : 1.25); return { vel: 1.5, zig: 2, larg: 1.5 }; } e.y = 0; return { vel: .12, zig: 1, larg: 1.5 };
+    }
+    if (e.cla === 'macaco') return { vel: 1.16, zig: 3.6, larg: 2.6 };
+    if (e.cla === 'cobra') return { vel: e.z < 7 && e.alvoZ < 4 ? 1.7 : .95, zig: 2.8, larg: 1.5 };
+    if (e.cla === 'lesma') return { vel: .72, zig: 1, larg: .8 };
+    return { vel: 1, zig: 2, larg: 1.8 };
+  }
+  _veneno(dt) { if (this.veneno > 0) { this.veneno -= dt; if ((this.venenoT -= dt) <= 0) { this.venenoT = 1; this.vida = Math.max(1, this.vida - 2); this.dor = Math.max(this.dor, .3); } } }
   _inimigo(e, dt) {
     e.flash -= dt; e.t += dt; if (e.tipo === 'rival') return this.duelo?.mover(e, dt); if (e.estado === 'empurrado' && !e.preso) return this._empurrado(e, dt); if (e.tipo === 'boneco' || e.preso || e.estado === 'levado') return;
     const f0 = ritmo(this, e); if (f0 < 1) { e.t -= dt * (1 - f0); dt *= f0; } // gelo, rede ou calmaria
@@ -529,12 +551,12 @@ export class Jogo {
       e.y += (-.3 - e.y) * Math.min(1, dt * 5); const f = e.tipo === 'mestre' ? .55 : .22; e.t -= dt * (1 - f); dt *= f;
     } else if (e.lama) { e.lama = false; if (e.estado !== 'recuar') e.y = 0; }
     const golpear = () => {
-      if (this.bloquear()) return; if (Math.abs(this.cam.x - e.golpeX) > .55) this.esquivou(); else this.sofrer(e.dano, e.nat);
+      if (this.bloquear()) return; if (Math.abs(this.cam.x - e.golpeX) > .55) this.esquivou(); else { this.sofrer(e.dano, e.nat); if (e.cla === 'cobra') { this.veneno = 3; this.venenoT = 1; this.texto('Veneno!', this.W / 2, this.H * .42, '#b6e04a', .045); } }
     };
     if (e.estado === 'correr') {
-      e.fase += dt * (e.vel * 1.9); e.zig += dt * 2; const alvoX = (e.alvoZ < 4 ? this.cam.x + e.faixaX * .55 : e.faixaX * 1.9) + (e.z > 7 && e.tipo === 'batedor' ? Math.sin(e.zig) * 1.8 : 0);
-      e.x += lim(alvoX - e.x, -3, 3) * dt * 1.8; e.z -= e.vel * dt * (this.onda > 3 ? 1.12 : 1);
-      if (e.z <= e.alvoZ) { e.z = e.alvoZ; e.t = 0; e.estado = e.alvoZ < 4 ? 'preparar' : 'mirar'; if (e.estado === 'preparar') { e.golpeX = this.cam.x; this.som.tocar('alerta'); } }
+      const j = this._jeito(e, dt); e.fase += dt * (e.vel * 1.9); e.zig += dt * j.zig; const alvoX = (e.alvoZ < 4 ? this.cam.x + e.faixaX * .55 : e.faixaX * 1.9) + (e.z > 7 && (e.tipo === 'batedor' || e.cla === 'cobra') ? Math.sin(e.zig) * j.larg : 0);
+      e.x += lim(alvoX - e.x, -3, 3) * dt * 1.8; e.z -= e.vel * j.vel * dt * (this.onda > 3 ? 1.12 : 1);
+      if (e.z <= e.alvoZ) { e.z = e.alvoZ; e.t = 0; if (e.cla === 'sapo' && !e.lama) e.y = 0; e.estado = e.alvoZ < 4 ? 'preparar' : 'mirar'; if (e.estado === 'preparar') { e.golpeX = this.cam.x; this.som.tocar('alerta'); } }
     } else if (e.estado === 'mirar') { // ataque à distância
       e.fase += dt * 2; const ritmo = e.tipo === 'mestre' ? 2.3 : 2.6;
       if (e.t > ritmo) {
@@ -543,9 +565,13 @@ export class Jogo {
         if (e.tipo === 'mestre') { if (e.golpes % 3 === 0) { e.estado = 'correr'; e.alvoZ = 3.6; } else if (e.golpes % 3 === 2 && this.inimigos.length < 4) { this.criar('batedor', -4, 20); this.criar(R() < .5 ? 'atirador' : 'batedor', 4, 22); } }
       }
     } else if (e.estado === 'atirou') { if (e.t > .3) { e.estado = 'mirar'; e.t = 0; if (e.tipo === 'atirador') e.faixaX = lim(e.faixaX + (R() - .5), -1.2, 1.2); } }
-    else if (e.estado === 'preparar') { if (e.t > (e.tipo === 'bruto' ? 1.05 : .8)) { e.estado = 'golpe'; e.t = 0; golpear(); } }
+    else if (e.estado === 'preparar') { if (e.t > (e.tipo === 'bruto' ? 1.05 : e.cla === 'cobra' ? .68 : .8)) { e.estado = 'golpe'; e.t = 0; golpear(); } }
     else if (e.estado === 'golpe') { if (e.t > .32) { e.estado = 'recuar'; e.t = 0; e.faixaX = (R() - .5) * 2.2; } }
     else if (e.estado === 'recuar') { const T = .75; e.z += dt * 10; e.y = Math.sin(Math.min(1, e.t / T) * Math.PI) * 1.5; if (e.t > T) { e.y = 0; e.estado = 'correr'; if (e.tipo === 'mestre') { e.alvoZ = Math.max(11, Math.min(13, e.z)); e.estado = 'mirar'; e.t = 0; } } }
+  }
+  _rastroLesma(e) {
+    const c = this.c, a = this.proj(e.x - .45, 0, e.z), b = this.proj(e.x + .45, 0, e.z), z = e.z + 3.2, d = this.proj(e.x + .3, 0, z), f = this.proj(e.x - .3, 0, z), g = c.createLinearGradient(0, a.y, 0, d.y);
+    g.addColorStop(0, 'rgba(226,214,244,.42)'); g.addColorStop(1, 'rgba(226,214,244,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.lineTo(f.x, f.y); c.fill();
   }
   _tiroInimigo(e, d) { const y = e.alt * .7, T = e.z / 9.5; this.tiros.push({ tipo: 0, inimigo: true, dono: e, x: e.x, y, z: e.z - .4, vx: (this.cam.x + d - e.x) / T, vy: (1.4 - y) / T, vz: -9.5, rot: 0, vida: 4, dano: e.dano, atingidos: new Set() }); }
   _tiros(dt) {
@@ -739,6 +765,7 @@ export class Jogo {
   }
   _letra(s, x, y, tam, cor, alfa = 1) { const c = this.c; c.save(); c.globalAlpha = alfa; c.font = `${tam}px "Yuji Syuku", "Yu Mincho", serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = tam * .22; c.strokeStyle = A.NANQUIM; c.strokeText(s, x, y); c.fillStyle = cor; c.fillText(s, x, y); c.restore(); }
   _desInimigo(e) {
+    if (e.cla === 'lesma' && e.y < .2) this._rastroLesma(e);
     const c = this.c, s = this.proj(e.x, 0, e.z), p = this.proj(e.x, e.y, e.z), k = e.alt * p.e / 200;
     c.fillStyle = 'rgba(19,32,38,.32)'; c.beginPath(); c.ellipse(s.x, s.y, 52 * k, 11 * k, 0, 0, 7); c.fill();
     c.save(); if (e.some !== undefined) c.globalAlpha = e.some; c.translate(p.x, p.y); c.scale(k, k * (1 - .32 * (e.baixo || 0))); if (e.estado === 'empurrado') { c.translate(0, -90); c.rotate(Math.sin(Math.min(1, e.t / .95) * Math.PI) * (e.vx < 0 ? -.7 : .7)); c.translate(0, 90); } e.tipo === 'boneco' ? A.desenharBoneco(c, e) : A.mostrarInimigo(c, e, this.t); c.restore();

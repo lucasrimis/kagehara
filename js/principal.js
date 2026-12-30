@@ -1,6 +1,6 @@
-import { Jogo, ARMAS, TECNICAS, TREINO } from './jogo.js';
+import { Jogo, ARMAS, CLAS, TECNICAS, TREINO, elenco } from './jogo.js';
 import { MotorGestos, COMBOS, UMA_MAO, NOMES_SELO } from './gestos.js';
-import { iconeArma, iconeSelo, iconeUmaMao, poseEm, prepararCla, urlPincelada } from './arte.js';
+import { iconeArma, iconeSelo, iconeUmaMao, poseEm, escalaCla, prepararCla, urlPincelada } from './arte.js';
 import { Rastreador } from './rastreio.js';
 import { Voz } from './voz.js';
 import { Som } from './som.js';
@@ -23,7 +23,7 @@ for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('
 const jogo = new Jogo($('#tela'), som, {
   fim(venceu, j) {
     $('#fim h2').textContent = t(venceu ? 'O vale está salvo' : 'Você caiu');
-    $('#fim p').textContent = venceu ? t('O Mestre Mariposa foi derrotado.') : t('O Clã Mariposa venceu na onda {0}.', j.onda);
+    $('#fim p').textContent = venceu ? t('O Mestre Mariposa foi derrotado.') : t('O {0} venceu na onda {1}.', t(CLAS[j.cla || 'mariposa'][0]), j.onda);
     $('#fim dl').innerHTML = `<div><dt>${t('Pontos')}</dt><dd>${j.pontos.toLocaleString(local)}</dd></div><div><dt>${t('Maior combo')}</dt><dd>${j.maxCombo}</dd></div>`;
     setTimeout(() => mostrar('fim'), 900);
   },
@@ -231,7 +231,7 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 jogo.entrada.toque = toque; if (toque) $('#comMouse').textContent = t('Jogar com toques na tela');
-mostrar('inicio'); requestAnimationFrame(quadro); prepararCla(toque || fraco ? 1 : 1.5);
+mostrar('inicio'); requestAnimationFrame(quadro); escalaCla(toque || fraco ? 1 : 1.5); prepararCla([['rival'], ...elenco(1)], 300);
 // Escolha do microfone, no menu e na pausa; o fone aparece ao lado de "pode falar".
 voz.aoMics = (lista, escolhido, atual) => {
   for (const l of document.querySelectorAll('.mic')) {
