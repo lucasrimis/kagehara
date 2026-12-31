@@ -74,6 +74,7 @@ export const TREINO = [
   ['arma', 'Troque de arma', 'Com uma mão só, mostre 1 dedo (kunai), 2 (shuriken) ou 3 (papel bomba) por um instante.', 'Use as teclas Q, W e E.'],
   ['esquiva', 'Desvie com o corpo', 'Incline o tronco para um lado, até a cena acompanhar.', 'Segure A ou D.'],
   ['combo', 'Faça sinais com as duas mãos', 'As duas mãos com o mesmo sinal: Chifre (indicador e mínimo) e depois Pedra (punhos). Cada poder da sua natureza tem a própria combinação.', 'Aperte 2.'],
+  ['chakra', 'Recarregue o Chakra', 'Junte as duas mãos na frente do peito, com os dois dedos para cima. Depois de 2 segundos a barra começa a encher: segure até completar.', 'Segure a barra de espaço até completar.'],
   ['brasa', 'Diga “bola de fogo”', 'Mire com a mão: a bola cresce, voa até o inimigo e explode.', 'Aperte 1.'],
   ['semente', 'Diga “semente solar”', 'A energia se junta na sua palma.', 'Aperte 4.'],
   ['soltar', 'Solte a técnica', 'Feche e abra a mão, ou empurre a palma para a câmera.', 'Clique para soltar.'],
@@ -82,6 +83,7 @@ export const TREINO = [
 ];
 
 /** Distância para explosões: a profundidade pesa um pouco mais, para não atingir quem está bem à frente ou atrás. */
+const CONCENTRA = 2, ENCHE = 25; // segundos na posição até o Chakra começar a encher, e quanto enche por segundo
 const QUEDA = 1.1; // segundos até o Dragão do Trovão tocar o chão
 const longe = (e, x, z) => Math.hypot(e.x - x, (e.z - z) * 1.25);
 
@@ -108,7 +110,7 @@ export class Jogo {
   temPoder(id) { return this.livre || ELEMENTO[id] === this.natureza; }
   zerar() {
     this.ef?.zerar(); this.dicaT = 0;
-    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, volta: null, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [], cla: null, marca: null, veneno: 0, venenoT: 0, preparou: 0,
+    Object.assign(this, { modo: 'menu', livre: false, t: 0, id: 1, vida: 100, ki: 60, pontos: 0, combo: 0, comboT: 0, maxCombo: 0, onda: 0, volta: null, concentra: null, treinouKi: false, semKi: 0, fila: [], proxSpawn: 0, espera: 0, inimigos: [], tiros: [], fx: [], textos: [], atrasos: [], cla: null, marca: null, veneno: 0, venenoT: 0, preparou: 0,
       novos: [], lentoT: 0, arma: 0, bombas: 3, bombaT: 0, recarga: 0, carga: null, sopro: null, muro: null, cortes: [], impacto: null, onda360: null, vaga: null, vagaRival: null, lama: null, lamaT: 0, giro: null, dragao: null, trovao: null, brota: null, bolha: null, veu: null, cinzas: null, presoT: 0, soltoT: 0, arcos: [], raios: null, faixa: null, tremor: 0, dor: 0, clarao: 0, congela: 0, cam: { x: 0, y: 1.55 }, passo: 0, trava: 0, feitos: new Set(), mira: { x: this.W / 2, y: this.H * .45, vel: 0 } });
   }
   /** volta: { onda, pontos } para recomeçar a luta no clã em que o jogador caiu. */
@@ -172,8 +174,8 @@ export class Jogo {
     if (this.carga || this.sopro) return false;
     if (id === 'muralha') this.feitos.add('combo'); // no treino sem câmera, a tecla 2 vale pela combinação
     if (id === 'bolha' && (!this.alvoMirado() || this.alvoMirado().preso || this.bolha)) { this.som.tocar('negado'); this.texto('Ninguém para prender', this.W / 2, this.H * .7, '#f6ead0'); return false; }
-    const custo = this.custo(id); if (this.ki < custo && this.modo !== 'treino') { this.som.tocar('negado'); this.texto('Chakra insuficiente', this.W / 2, this.H * .7, '#f6ead0'); return false; }
-    this.ki -= custo; if (this.modo === 'treino') this.ki = 100;
+    const custo = this.custo(id); if (this.ki < custo && this.modo !== 'treino') { this.semKi = 3; this.som.tocar('negado'); this.texto('Chakra insuficiente', this.W / 2, this.H * .7, '#f6ead0'); return false; }
+    this.ki -= custo; if (this.modo === 'treino') this.ki = TREINO[this.passo]?.[0] === 'chakra' ? this.ki + custo : 100;
     this.anunciar(T.nome, T.kanji, T.cor); this.feitos.add(id);
     ({
       brasa: () => { this.sopro = { t: 0 }; this.som.tocar('fogo'); },
@@ -398,10 +400,10 @@ export class Jogo {
       if (f !== 1 && this.t > this.dicaT) { this.dicaT = this.t + .7; this.texto(f > 1 ? 'Vantagem!' : 'Resistiu', p.x, p.y - this.H * .06, f > 1 ? '#ffd35c' : '#c9d3da', .036); }
     }
     if (e.tipo === 'bruto' && !tec) { d *= .3; this.som.tocar('metal'); this.faiscas(e, '#fff0b8', 5); } else this.som.tocar('acerto');
-    e.vida -= d; e.flash = .09; this.combo++; this.comboT = 2.6; this.maxCombo = Math.max(this.maxCombo, this.combo); this.ki = Math.min(100, this.ki + (tec ? 1 : 4)); this.feitos.add('acerto');
+    e.vida -= d; e.flash = .09; this.combo++; this.comboT = 2.6; this.maxCombo = Math.max(this.maxCombo, this.combo); this.feitos.add('acerto');
     this.pontos += Math.round(10 * d) * Math.min(5, 1 + Math.floor(this.combo / 5)); this.faiscas(e, tec ? '#ffc247' : '#f6ead0', 6);
     if (e.vida <= 0) {
-      this.inimigos = this.inimigos.filter(x => x !== e); this.pontos += e.pontos; this.ki = Math.min(100, this.ki + 8); this.congela = .05; this.tremor = Math.max(this.tremor, .25);
+      this.inimigos = this.inimigos.filter(x => x !== e); this.pontos += e.pontos; this.congela = .05; this.tremor = Math.max(this.tremor, .25);
       for (let i = 0; i < 22; i++) this.fx.push({ tipo: i < 9 ? 'fumo' : { macaco: 'folha', sapo: 'bola2', cobra: 'bola2', lesma: 'bola2' }[e.cla] || 'mariposa', x: e.x + (R() - .5), y: e.alt * R(), z: e.z + (R() - .5) * .4, vx: (R() - .5) * 4, vy: 1 + R() * 3, vz: (R() - .5) * 2, t: 0, max: .6 + R() * .9, r: i < 9 ? .25 + R() * .45 : .09 + R() * .07, cor: i < 9 ? A.NANQUIM : e.cla && COR_CLA[e.cla] || (i % 2 ? '#7a2016' : A.CARMIM) }); // desfaz-se em tinta
       if (e.pontos) this.texto(`+${e.pontos}`, p.x, p.y, '#ffc75c');
       if (e.tipo === 'boneco' && !e.perto) this.depois(1.6, () => this.modo === 'treino' && this.criar('boneco', lim(e.x, -2, 2), e.casa ?? e.z));
@@ -483,7 +485,7 @@ export class Jogo {
   }
   acabar(venceu) { limpar(this); this.modo = 'fim'; this.som.tensao = 0; this.carga = this.sopro = null; this.ui.fim(venceu, this); }
   bloquear() { if (!this.muro) return false; this.muro.vida--; this.som.tocar('pedra'); this.poeira(this.cam.x, 2.1, 6); if (this.muro.vida <= 0) this.muro = null; return true; }
-  esquivou() { this.som.tocar('esquiva'); this.texto('Esquiva!', this.W / 2, this.H * .62, '#8be0cf', .045); this.ki = Math.min(100, this.ki + 8); this.pontos += 50; }
+  esquivou() { this.som.tocar('esquiva'); this.texto('Esquiva!', this.W / 2, this.H * .62, '#8be0cf', .045); this.pontos += 50; }
 
   /* ----- atualização ----- */
   atualizar(real) {
@@ -497,7 +499,7 @@ export class Jogo {
     if (this.congela > 0) { this.congela -= real; return; }
     const dt = real; this._fx(dt);
     if (!this.ativo()) return;
-    this.recarga -= dt; this.ki = Math.min(100, this.ki + dt * 5); if ((this.comboT -= dt) < 0) this.combo = 0;
+    this.recarga -= dt; this._concentrar(dt); if ((this.comboT -= dt) < 0) this.combo = 0;
     if (this.bombas < 3 && (this.bombaT += dt) > 5) { this.bombas++; this.bombaT = 0; }
     for (const a of [...this.atrasos]) if ((a.t -= dt) <= 0) { this.atrasos.splice(this.atrasos.indexOf(a), 1); a.f(); }
     if (this.carga && (this.carga.t += dt) > 12) { this.ki = Math.min(100, this.ki + this.custo(this.carga.id)); this.carga = null; } // não usou: devolve o Chakra
@@ -515,6 +517,24 @@ export class Jogo {
       if (!this.fila.length && !this.inimigos.length && this.onda < ONDAS.length) this.preparar(this.onda + 1); // o próximo clã é pintado no intervalo
       if (!this.fila.length && !this.inimigos.length && (this.espera += dt) > 2) { if (this.onda >= ONDAS.length) this.acabar(true); else { this.vida = Math.min(100, this.vida + (roundDe(this.onda) === POR_CLA ? 40 : 15)); this.proximaOnda(); } }
     }
+  }
+  /** O Chakra só enche com as mãos juntas e dois dedos para cima (ou a tecla/botão, sem câmera): 2 s de concentração e depois enquanto segurar. */
+  _concentrar(dt) {
+    const E = this.entrada, quer = !!E.recarrega; this.semKi = Math.max(0, this.semKi - dt);
+    if (this.modo === 'treino') { const passo = TREINO[this.passo]?.[0] === 'chakra'; if (passo && !this.treinouKi) { this.treinouKi = true; this.ki = 0; } else if (!passo && this.treinouKi) { this.treinouKi = false; this.ki = 100; } }
+    let k = this.concentra; if (this.carga || this.sopro || this.trava > 0 || this.ki >= 100) { this.concentra = null; return; }
+    if (!k) { if (quer) this.concentra = { t: 0, falta: 0 }; return; }
+    k.falta = quer ? 0 : k.falta + dt; if (k.falta > (E.camera ? Math.max(.5, (E.intervalo || 0) * 3.5) : 0)) { this.concentra = null; return; } // a câmera pode perder uma mão por um instante
+    const antes = k.t; if (!k.falta) k.t += dt; if (k.t < CONCENTRA) return;
+    if (antes < CONCENTRA) this.som.tocar('carga'); if (!k.falta) this.ki = Math.min(100, this.ki + dt * ENCHE);
+    if (this.ki >= 100) { this.concentra = null; this.feitos.add('chakra'); this.som.tocar('selo'); this.texto('Chakra completo!', this.W / 2, this.H * .62, '#8be0cf', .045); }
+  }
+  get enchendo() { return !!this.concentra && this.concentra.t >= CONCENTRA; }
+  /** Círculo em volta da mira: primeiro a concentração, depois o quanto já encheu. */
+  _desConcentra() {
+    const k = this.concentra; if (!k || k.t < .6) return; const c = this.c, { x, y } = this.mira, r = this.H * .1, cheio = this.enchendo, f = cheio ? this.ki / 100 : k.t / CONCENTRA;
+    c.save(); c.lineCap = 'round'; c.lineWidth = this.H * .02; c.strokeStyle = 'rgba(20,24,28,.6)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+    c.lineWidth = this.H * .012; c.strokeStyle = cheio ? '#6fe6d2' : '#f6ead0'; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.stroke(); c.restore();
   }
   /** Ponto que comanda a mira: a mão, ou o meio entre as duas. */
   _guia(ms, dt) {
@@ -639,7 +659,7 @@ export class Jogo {
       else if (p.inimigo) {
         const s = this.proj(p.x, p.y, p.z);
         if (p.z < 5 && p.z > .6 && this.mira.vel > 1.5 && Math.hypot(s.x - this.mira.x, s.y - this.mira.y) < this.H * .16) {
-          this.som.tocar('metal'); this.texto('Rebatida!', s.x, s.y, '#ffc75c', .045); this.pontos += 80; this.ki = Math.min(100, this.ki + 10);
+          this.som.tocar('metal'); this.texto('Rebatida!', s.x, s.y, '#ffc75c', .045); this.pontos += 80;
           Object.assign(p, { inimigo: false, alvo: this.inimigos.includes(p.dono) ? p.dono : null, vel: 30, vz: 30, vx: 0, vy: 0, dano: 3, vida: 2 }); continue;
         }
         if (this.veu && p.z < 2.7) { this.engolir(p); fim = true; }
@@ -703,6 +723,7 @@ export class Jogo {
       const [l, h] = this._medidaVaga(v), s = v === this.vaga ? 1 : -1;
       for (let i = E._qtd(170, dt); i--;) { const u = (R() - .5) * 2, g = R() < .7; E.solta({ k: g ? 3 : 2, x: v.x + u * l * .8, y: h * (.8 + R() * .25), z: Math.max(.6, v.z - .1), vx: (R() - .5) * 3, vy: 1 + R() * 3, vz: s * (2 + R() * 6), g: 9, max: .4 + R() * .45, r: g ? .018 + R() * .02 : .16 + R() * .15, cresce: g ? 0 : .7, a: g ? .9 : .35, cor: R() < .5 ? '#c9efff' : '#ffffff' }); }
     }
+    if (this.enchendo && this.ativo()) for (const h of this.entrada.maos) { const q = this._naMao(h.x, h.y, this.H * .1); E.juntar(q[0], q[1], q[2], q[3], dt, '#4fd8c4', '#e6fffa'); }
     if ((this.carga || this.sopro) && this.ativo()) {
       const [x, y, z, r] = this._poseCarga(), id = this.sopro ? 'fogo' : this.carga.id;
       if (id === 'repulsao') { for (const h of this.entrada.maos) { const q = this._naMao(h.x, h.y, this.H * .1); E.juntar(q[0], q[1], q[2], q[3], dt * .6, '#ffc247', '#fff2c0'); } }
@@ -973,6 +994,7 @@ export class Jogo {
   _linhas(alfa) { const c = this.c, { W, H } = this; c.fillStyle = `rgba(29,26,28,${alfa * .8})`; for (let i = 0; i < 34; i++) { const a = R() * 6.28, d = W * (.42 + R() * .12), x = W / 2 + Math.cos(a) * d, y = H / 2 + Math.sin(a) * d * .75, e = .012; A.forma(c, [[x, y], [W / 2 + Math.cos(a - e) * W, H / 2 + Math.sin(a - e) * W], [W / 2 + Math.cos(a + e) * W, H / 2 + Math.sin(a + e) * W]], c.fillStyle); } }
   _desMaos() {
     const c = this.c, ms = this.entrada.maos, uma = ms.length === 1, m = this.mira;
+    this._desConcentra();
     if (ms.length && !this.carga) { const e = this.alvoEm(m.x, m.y); if (e) { const p = this.proj(e.x, e.y + e.alt * .55, e.z), r = Math.max(22, p.e * e.alt * .42); c.strokeStyle = '#ffc247'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(p.x, p.y, r, i * 1.571 + .3 + this.t, i * 1.571 + 1.15 + this.t); c.stroke(); } } }
     if (ms.length > 1) { // um ponto em cada mão e a mira no meio
       c.lineCap = 'round'; for (const h of ms) for (const [r, cor] of [[.011, A.NANQUIM], [.007, '#ffb238']]) { c.fillStyle = cor; c.beginPath(); c.arc(h.x, h.y, this.H * r, 0, 7); c.fill(); }

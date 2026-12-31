@@ -118,7 +118,7 @@ export class Duelo {
   _responder(r, k, d) { this.rede.enviar({ t: 'r', r, k, v: this.j.vida, d, p: this.j.presoT > 1.2 ? 1 : 0 }); }
   /** Dano com a roda das naturezas: vantagem sobre mim e domínio do rival sobre o próprio poder. */
   _dano(k) { return Math.max(1, Math.round(ATAQUES[k].dano * fator(ELEMENTO[k] || this.natRival, this.j.natureza) * (ELEMENTO[k] && ELEMENTO[k] === this.natRival ? DOMINIO : 1) * protecao(this.j))); }
-  _esquivei() { const j = this.j; if (this.esqT > 0) return; this.esqT = .5; j.som.tocar('esquiva'); j.texto('Esquiva!', j.W / 2, j.H * .62, '#8be0cf', .045); j.ki = Math.min(100, j.ki + 5); this._responder('esq', ''); }
+  _esquivei() { const j = this.j; if (this.esqT > 0) return; this.esqT = .5; j.som.tocar('esquiva'); j.texto('Esquiva!', j.W / 2, j.H * .62, '#8be0cf', .045); this._responder('esq', ''); }
   _levar(k) {
     const j = this.j; if (this.encerrada || !j.vida || j.modo !== 'duelo') return;
     if (k === 'fogo' || k === 'dragao' || k === 'semente') j.ef?.estouro(j.cam.x, .7, 1.9, 1.5, k === 'semente' ? 'sol' : 'fogo');
@@ -132,7 +132,6 @@ export class Duelo {
     if (m.r === 'dano' && ATAQUES[m.k]) {
       if (m.k === 'fogo' || m.k === 'dragao' || m.k === 'semente') j.ef?.estouro(e.x, .95, e.z - .3, 2.4, m.k === 'semente' ? 'sol' : 'fogo');
       const d = num(m.d, 0, 99) || ATAQUES[m.k].dano, f = fator(ELEMENTO[m.k] || j.natureza, e.nat); if (f > 1) j.texto('Vantagem!', p.x, p.y - j.H * .09, '#ffd35c', .036); e.vida = num(m.v, 0, 100); e.flash = .14; j.combo++; j.comboT = 2.6; j.maxCombo = Math.max(j.maxCombo, j.combo); j.pontos += d * 10; j.som.tocar('acerto'); j.faiscas(e, '#ffc247', 8); j.texto(`-${d}`, p.x + (R() - .5) * 60, p.y - 30, '#ffc75c', .05);
-      if (+m.k <= 2) j.ki = Math.min(100, j.ki + 4);
       if (m.k === 'rocha') j.estilhacar(e.x, 1, e.z - .2);
       if (m.k === 'repulsao' || m.k === 'mare' || m.k === 'colosso') this.afasta = 1;
       if (m.k === 'bolha' && !j.bolha && m.p) j.prenderBolha(e); if (m.k === 'brasas') return;

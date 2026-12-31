@@ -138,3 +138,30 @@ export class MotorGestos {
     return ev;
   }
 }
+
+/**
+ * Posição de recarregar o Chakra: mãos juntas, com os dois dedos para cima.
+ * Coladas, a câmera muitas vezes enxerga uma mão só. Por isso a posição começa com as duas perto uma da outra
+ * (ou com uma, logo depois de as duas se aproximarem) e continua enquanto houver dedos para cima ali.
+ */
+export class MaosJuntas {
+  constructor() { this.zerar(); }
+  zerar() { this.ativa = false; this.perto = -1e9; this.vista = -1e9; this.lugar = null; }
+  /** mãos com pts, x, y, tam e sinal; aspecto = largura / altura do vídeo. Devolve true enquanto a posição está feita. */
+  atualizar(maos, t, aspecto = 4 / 3) {
+    const longe = (a, b) => Math.hypot((a.x - b.x) * aspecto, a.y - b.y);
+    const paraCima = m => (m.sinal === 'lamina' || m.sinal === 'um') && m.pts[5].y - m.pts[8].y > Math.abs(m.pts[8].x - m.pts[5].x) * aspecto * 1.2;
+    if (t - this.vista > 600) this.ativa = false;
+    let feita = false, onde = null;
+    if (maos.length >= 2) {
+      const [a, b] = maos, d = longe(a, b), tam = Math.max(a.tam, b.tam);
+      if (d < tam * 2.6) this.perto = t;
+      feita = d < tam * 1.5 && (paraCima(a) || paraCima(b)) && ![a, b].some(m => m.sinal === 'palma' || m.sinal === 'chifre'); onde = paraCima(a) ? a : b;
+      if (d > tam * 2.2) this.ativa = false; // separou as mãos
+    } else if (maos.length === 1) {
+      onde = maos[0]; feita = paraCima(onde) && (this.ativa ? longe(onde, this.lugar) < onde.tam * 1.6 : t - this.perto < 1200);
+    }
+    if (feita) { this.ativa = true; this.vista = t; this.lugar = { x: onde.x, y: onde.y }; }
+    return feita;
+  }
+}

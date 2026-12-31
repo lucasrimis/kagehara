@@ -1,5 +1,5 @@
 import { Jogo, ARMAS, CLAS, TECNICAS, TREINO, elenco, roundDe, POR_CLA } from './jogo.js';
-import { MotorGestos, COMBOS, UMA_MAO, NOMES_SELO } from './gestos.js';
+import { MotorGestos, COMBOS, MaosJuntas, UMA_MAO, NOMES_SELO } from './gestos.js';
 import { iconeArma, iconeSelo, iconeUmaMao, poseEm, escalaCla, prepararCla, urlPincelada } from './arte.js';
 import { Rastreador } from './rastreio.js';
 import { Voz } from './voz.js';
@@ -16,8 +16,8 @@ const mostrar = id => { for (const t of telas) $('#' + t).hidden = t !== id; $('
 const toque = matchMedia('(hover: none) and (pointer: coarse)').matches; document.body.classList.toggle('toque', toque);
 // Celular com pouca memória ou poucos núcleos já começa no modo mais leve. ?fraco=1 na página força, para testar.
 const memoria = navigator.deviceMemory || 8, fraco = new URLSearchParams(location.search).get('fraco') === '1' || (toque && (memoria <= 4 || (navigator.hardwareConcurrency || 8) <= 4));
-const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', combo: 'Toque em Muralha de Pedra.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
-const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', combo: 'Muralha de Pedra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
+const TOQUE = { mao: 'Toque na tela para mirar.', acerto: 'Toque em um boneco para lançar.', arma: 'Toque em outra arma, embaixo.', esquiva: 'Segure ◀ ou ▶.', combo: 'Toque em Muralha de Pedra.', chakra: 'Segure o botão Chakra até completar.', brasa: 'Toque em Bola de Fogo.', semente: 'Toque em Semente Solar.', soltar: 'Toque na tela para soltar.', empurrou: 'Toque em Repulsão Celeste e depois na tela.', perfurou: 'Toque em Chakra Espiral e depois na tela.' };
+const NOMES_TOQUE = { mao: 'Mire', acerto: 'Lance a arma', arma: 'Troque de arma', esquiva: 'Desvie', combo: 'Muralha de Pedra', chakra: 'Recarregue o Chakra', brasa: 'Bola de Fogo', semente: 'Semente Solar', soltar: 'Solte a técnica', empurrou: 'Repulsão Celeste', perfurou: 'Chakra Espiral' };
 const DICA_VOZ = t(toque ? 'Toque no nome do poder' : 'Use as teclas da lista de poderes');
 for (const b of document.querySelectorAll('#idiomas button')) { b.setAttribute('aria-pressed', b.dataset.l === idioma); b.onclick = () => trocarIdioma(b.dataset.l); }
 let volta = null; // onde a luta recomeça depois de uma derrota
@@ -76,12 +76,16 @@ function hud() {
   let a = ''; if (duelo.ativo && performance.now() - duelo.ouvido > 2500) a = t('Conexão instável: esperando o rival…'); else if (camera && jogo.ativo()) { if (!rastreador.maos.length) a = t('Mostre suas mãos para a câmera'); else if (!rastreador.corpo) a = t('Afaste-se um pouco: preciso ver seu rosto e ombros'); else if (motor.modo === 'selos') a = motor.sequencia.length ? t('Selos: ') + motor.sequencia.map(s => t(NOMES_SELO[s])).join(' › ') : t('Duas mãos: modo selos'); }
   document.body.classList.toggle('pedras', jogo.pedras);
   if (jogo.pedras && jogo.ativo() && (!a || motor.modo === 'selos' && !motor.sequencia.length)) a = t(camera ? 'Mire em uma pedra e feche a mão' : toque ? 'Toque na pedra que quer lançar' : 'Clique na pedra que quer lançar');
+  if (jogo.semKi > 0 && jogo.ativo()) a = t(camera ? 'Junte as mãos com dois dedos para cima e segure para recarregar' : toque ? 'Segure o botão Chakra para recarregar' : 'Segure a barra de espaço para recarregar');
+  if (jogo.concentra?.t > .6 && jogo.ativo()) a = t(jogo.enchendo ? 'Chakra enchendo: segure até onde quiser' : 'Continue segurando para recarregar o Chakra');
+  $('#ki').classList.toggle('enchendo', jogo.enchendo);
   por(el.aviso, a); voz.nivel *= .96; $('#mic i').style.transform = `scaleX(${voz.nivel})`;
 }
 
 /* Entrada */
 function gesto(ev) {
   if (!jogo.ativo()) return;
+  if (concentrando() && (ev.tipo === 'arma' || ev.tipo === 'lancar' || ev.tipo === 'fechar' || ev.tipo === 'empurrar' || (ev.tipo === 'tecnica' && umaMao(ev.i)))) return;
   if (ev.tipo === 'arma') jogo.selecionarArma(ev.i);
   else if (ev.tipo === 'fechar') { if (jogo.fechar()) motor.gastar(); } // pedras da armadura: saem ao fechar, não ao abrir
   else if (ev.tipo === 'lancar') jogo.arremessar(naTela(ev.x, ev.y));
@@ -90,6 +94,7 @@ function gesto(ev) {
   else if (ev.tipo === 'selo') { som.tocar('selo'); if (ev.nome === 'palma' && motor.sequencia.at(-2) === 'punho' && jogo.carga) { motor.sequencia = []; jogo.arremessar(jogo.mira); } } // com o poder na mão, fechar e abrir as duas também solta
   else if (ev.tipo === 'tecnica') { jogo.feitos.add('combo'); if (!jogo.carga) jogo.tecnica((escolhendo() ? escolhidos() : PODERES[jogo.natureza])[ev.i]); }
 }
+const juntas = new MaosJuntas(), concentrando = () => jogo.concentra?.t > .3; // com as mãos juntas a câmera pode ver uma só: ela não troca de arma nem lança
 const naTela = (x, y) => ({ x: ((x - .5) / .72 + .5) * jogo.W, y: ((y - .5) / .74 + .5) * jogo.H });
 function lerCamera(agora) {
   rastreador.querDuas = motor.modo === 'selos' || jogo.carga?.id === 'repulsao';
@@ -99,17 +104,20 @@ function lerCamera(agora) {
   jogo.entrada.intervalo = rastreador.intervalo / 1000; if (rastreador.moveu) jogo.entrada.leitura = (jogo.entrada.leitura || 0) + 1;
   const c = rastreador.corpo; jogo.entrada.lado = c ? Math.sign(c.lado) * Math.max(0, Math.abs(c.lado) - .08) * 1.9 : 0; jogo.entrada.baixo = c ? Math.max(0, c.baixo - .15) * 1.6 : 0;
   for (const ev of motor.atualizar(rastreador.maos, agora)) gesto(ev);
+  jogo.entrada.recarrega = juntas.atualizar(rastreador.maos, agora, asp);
+  if (jogo.concentra?.t > 1.5) { motor.sequencia = []; motor.gastar(); } // recarregando: separar as mãos depois não lança arma nem completa um sinal
   const vistos = rastreador.maos.map(m => m.sinal); jogo.sinais = vistos.length && vistos.every(Boolean) ? { maos: vistos, seq: motor.sequencia.slice(-3) } : vistos.length ? jogo.sinais : null; // o duelo mostra ao rival; sinal incerto mantém o último
 }
 function lerMouse() {
   const k = jogo.W / innerWidth, x = mouse.x * k, y = mouse.y * k, s = mouse.baixo || (!jogo.carga && jogo.recarga <= 0) ? 'punho' : 'palma';
   jogo.entrada.maos = [{ x, y, sinal: s, pts: poseEm(s, x, y, jogo.H * .115) }];
+  jogo.entrada.recarrega = teclas.has(' ');
   jogo.entrada.lado = (teclas.has('d') || teclas.has('arrowright') ? 1 : 0) - (teclas.has('a') || teclas.has('arrowleft') ? 1 : 0); jogo.entrada.baixo = teclas.has('s') || teclas.has('arrowdown') ? 1 : 0;
 }
 addEventListener('pointermove', e => { if (e.target.closest?.('button, li, #tecnicas')) return; mouse.x = e.clientX; mouse.y = e.clientY; });
 $('#tela').addEventListener('pointerdown', e => { if (!camera) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.baixo = true; lerMouse(); jogo._maos(.016); jogo.acionar(); } }); addEventListener('pointerup', () => mouse.baixo = false);
 addEventListener('keydown', e => {
-  if (e.target.closest?.('input, select')) return;
+  if (e.target.closest?.('input, select')) return; if (e.key === ' ' && jogo.ativo()) e.preventDefault();
   const k = e.key.toLowerCase(); if (e.repeat) return; teclas.add(k);
   if (k === 'escape' || k === 'p') return pausar(); if (k === 'm') return por($('#mudo'), t(som.alternar() ? 'Som desligado (M)' : 'Som ligado (M)'));
   if (k === 'h') jogo.mostrarMaos = !jogo.mostrarMaos;
@@ -119,7 +127,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.ativo() && !duelo.ativo) pausar(); });
 
-for (const b of document.querySelectorAll('#esquiva button')) { b.onpointerdown = () => teclas.add(b.dataset.dir); b.onpointerup = b.onpointercancel = b.onpointerleave = () => teclas.delete(b.dataset.dir); }
+for (const b of document.querySelectorAll('#esquiva button, #recarregar')) { b.onpointerdown = () => teclas.add(b.dataset.dir); b.onpointerup = b.onpointercancel = b.onpointerleave = () => teclas.delete(b.dataset.dir); }
 // No treino vale o clique, e não o encostar do dedo: assim dá para rolar a lista sem soltar um poder.
 el.tecs.forEach(li => { li.addEventListener('pointerdown', () => { if (jogo.ativo() && toque && !jogo.livre) jogo.tecnica(li.dataset.id); }); li.addEventListener('click', () => { if (!jogo.ativo() || !jogo.livre) return; if (escolhendo()) escolher(li.dataset.id); else jogo.tecnica(li.dataset.id); }); });
 el.armas.forEach((li, i) => li.addEventListener('pointerdown', () => { if (toque && jogo.ativo()) jogo.selecionarArma(i); }));
